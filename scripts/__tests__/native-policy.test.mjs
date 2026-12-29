@@ -531,14 +531,34 @@ describe('no signing material or machine-specific state is committable', () => {
     expect(notIgnored, 'these could be committed').toEqual([]);
   });
 
-  it('has no real signing identity committed in the iOS project', () => {
+  /** The publisher, decided by the owner: Prayer Sealed Ministries, Inc. */
+  const MINISTRY_TEAM = 'GUDTGY6M29';
+
+  it('is signed by the ministry team, and by no other', () => {
     const pbxproj = read('ios/App/App.xcodeproj/project.pbxproj');
     expect(pbxproj.length).toBeGreaterThan(1000);
 
-    // Capacitor's template leaves the generic "iPhone Developer" string, which
-    // names nobody. A DEVELOPMENT_TEAM or a provisioning profile would be a
-    // specific account, and belongs in local Xcode settings, not in the repo.
-    expect(pbxproj).not.toMatch(/DEVELOPMENT_TEAM\s*=\s*[A-Z0-9]{10}/);
+    /*
+      This rule used to forbid ANY `DEVELOPMENT_TEAM`, on the reasoning that a
+      team names a specific account and belongs in local Xcode settings. That
+      was right while the publisher was undecided, and it is what let a build
+      pick whichever team the machine happened to offer — a development install
+      went out signed by an individual team, not the ministry.
+
+      The owner has since decided: My Life With Christ is published by Prayer
+      Sealed Ministries. So the rule is narrowed rather than dropped. A team ID
+      is not a secret — it ships inside every signed binary's entitlements —
+      and pinning it is what stops the wrong account signing this app.
+
+      A provisioning profile is still refused: that genuinely is per-machine.
+    */
+    const teams = [...pbxproj.matchAll(/DEVELOPMENT_TEAM\s*=\s*([A-Z0-9]{10})/g)].map((m) => m[1]);
+
+    // The floor. Without this, deleting every DEVELOPMENT_TEAM line would pass
+    // the "no other team" check below while unpinning the app completely.
+    expect(teams.length, 'no DEVELOPMENT_TEAM is pinned at all').toBeGreaterThanOrEqual(4);
+    expect([...new Set(teams)]).toEqual([MINISTRY_TEAM]);
+
     expect(pbxproj).not.toMatch(/PROVISIONING_PROFILE_SPECIFIER\s*=\s*"?\w/);
   });
 });
