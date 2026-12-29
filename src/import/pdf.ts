@@ -207,6 +207,28 @@ async function recognisePage(
   return text && text.trim().length > 0 ? text.trim() : null;
 }
 
+
+/**
+ * Is this failure the document's fault?
+ *
+ * "Damaged" is a claim about somebody's file, and it was being made about
+ * every failure indiscriminately. A WebKit `TypeError` — a feature this
+ * runtime lacks — reported an intact handout as damaged for a whole release,
+ * and the owner reasonably believed the file was broken because the app said
+ * so. Telling somebody their record is corrupt when it is not is the kind of
+ * wrong answer that makes a person delete the original.
+ *
+ * pdfjs names the one case it is actually sure about: `InvalidPDFException`
+ * means the bytes do not form a PDF. Everything else — an internal error, a
+ * missing runtime feature, anything unforeseen — is a failure HERE, and says
+ * so. The asymmetry is deliberate: over-reporting damage costs a person their
+ * trust in a file that was fine, while under-reporting it costs an extra
+ * sentence.
+ */
+function isDamagedDocument(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === 'InvalidPDFException';
+}
+
 export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<PdfExtraction> {
   let getDocument: (typeof import('pdfjs-dist'))['getDocument'];
   try {
@@ -230,8 +252,10 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
     }
-  } catch {
-    throw new ImportError('PDF support could not be loaded on this device.');
+  } catch (cause) {
+    throw new ImportError('PDF support could not be loaded on this device. Nothing was imported.', {
+      cause,
+    });
   }
 
   // Every flag here exists to keep a document from reaching the network. None
@@ -256,8 +280,13 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       // A damaged page should cost that page, not the whole document.
       stopAtErrors: false,
     });
-  } catch {
-    throw new ImportError('That PDF could not be opened. It may be damaged or password-protected.');
+  } catch (cause) {
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be opened. The file appears to be damaged.'
+        : 'That PDF could not be opened on this device. Nothing was imported.',
+      { cause },
+    );
   }
 
   let document;
@@ -273,9 +302,14 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       exception can carry a path or a fragment of the document.
     */
     if (cause instanceof Error && cause.name === 'PasswordException') {
-      throw new ImportError(ENCRYPTED_PDF);
+      throw new ImportError(ENCRYPTED_PDF, { cause });
     }
-    throw new ImportError('That PDF could not be opened. It may be damaged or password-protected.');
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be opened. The file appears to be damaged.'
+        : 'That PDF could not be opened on this device. Nothing was imported.',
+      { cause },
+    );
   }
 
   const total = document.numPages;
@@ -356,9 +390,14 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
     */
     if (cause instanceof ImportError) throw cause;
     if (cause instanceof Error && cause.name === 'PasswordException') {
-      throw new ImportError(ENCRYPTED_PDF);
+      throw new ImportError(ENCRYPTED_PDF, { cause });
     }
-    throw new ImportError('That PDF could not be read. It appears to be damaged.');
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be read. The file appears to be damaged.'
+        : 'That PDF could not be read on this device. Nothing was imported.',
+      { cause },
+    );
   } finally {
     // Destroying the loading task tears down the document and its worker.
     await loadingTask.destroy().catch(() => undefined);

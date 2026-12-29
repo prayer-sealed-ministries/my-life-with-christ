@@ -102,15 +102,46 @@ export function describeBytes(bytes: number): string {
 /**
  * An import failure a person is meant to read.
  *
- * Carries no cause chain on purpose: the underlying error from a malformed PDF
- * or a truncated archive is a library's internal message, sometimes containing
- * offsets or paths, and none of it helps the reader.
+ * The MESSAGE is written for the reader and is the only part that reaches the
+ * screen. A library's internal error — which may carry offsets, paths or a
+ * fragment of the document — is kept as `cause` and never rendered.
  */
 export class ImportError extends Error {
-  constructor(message: string) {
-    super(message);
+  /**
+   * The wording a person reads, and the original failure behind it.
+   *
+   * `cause` is carried but never rendered. A library's exception can hold a
+   * path, a byte offset or a fragment of the document, so it must not reach
+   * the screen — but discarding it entirely is how a WebKit `TypeError` spent
+   * a release disguised as "that PDF is damaged", and how finding it needed a
+   * custom build on a physical phone. Keeping the chain costs nothing and is
+   * the difference between a report that can be acted on and a guess.
+   */
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'ImportError';
   }
+}
+
+/**
+ * Any failure, as something with wording for a person and the original behind it.
+ *
+ * The last place a cause can be lost is the view, which previously replaced
+ * anything that was not an `ImportError` with a fixed sentence and dropped the
+ * exception on the floor. That sentence said "damaged", so a runtime defect
+ * and a corrupt file were indistinguishable on screen AND in memory — there
+ * was nothing left to inspect.
+ *
+ * An `ImportError` passes through untouched: its wording was already chosen
+ * for the reader. Anything else is wrapped, keeping the original as `cause`.
+ * Nothing here logs, and nothing here reads the document.
+ */
+export function asImportFailure(cause: unknown): ImportError {
+  if (cause instanceof ImportError) return cause;
+  return new ImportError(
+    'That file could not be read on this device. Nothing was imported.',
+    { cause },
+  );
 }
 
 /**

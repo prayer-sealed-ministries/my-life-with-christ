@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ENCRYPTED_PDF } from './pdf';
+import { ENCRYPTED_PDF, parsePdf } from './pdf';
 import { ENCRYPTED_PDF_PASSWORD, encryptedPdf } from './fixtures';
 import { MAX_SCANNED_PDF_OCR_PAGES } from './limits';
 import { readSermonNotes } from './sermon-notes';
@@ -45,16 +45,36 @@ const refusal = (bytes: Uint8Array, scanner?: Parameters<typeof readSermonNotes>
   );
 
 /*
- * The sentence a DAMAGED PDF gets, which also contains the words
- * "password-protected" — because a file that will not open might be either,
- * and the reader is told so.
+ * The sentence a genuinely DAMAGED PDF gets.
  *
- * It is written out here because the first version of this test asserted
- * `/password-protected/i`, which both sentences satisfy. Deleting the
+ * Written out because the first version of this test asserted
+ * `/password-protected/i`, which both sentences satisfied. Deleting the
  * encrypted branch from the parser left all four tests green. The messages
  * must therefore be compared exactly, and the two must be known to differ.
+ *
+ * And the constant itself must be known to be REAL. Both assertions using it
+ * are negative — "the locked file does not get this one" — so a constant that
+ * matched nothing the product says would satisfy them while measuring
+ * nothing. That is not hypothetical: this string went stale the moment the
+ * damaged wording changed, and both tests kept passing. The first test below
+ * now pins it to what a malformed document actually produces.
  */
-const DAMAGED = 'That PDF could not be opened. It may be damaged or password-protected.';
+const DAMAGED = 'That PDF could not be opened. The file appears to be damaged.';
+
+/**
+ * A file shaped like a PDF that pdfjs will not parse.
+ *
+ * Driven through `parsePdf` rather than `readSermonNotes`, because
+ * `document-type.ts` screens a structurally broken file out BEFORE the parser
+ * and answers with its own wording. `DAMAGED` is the parser's sentence, so the
+ * parser is what must produce it.
+ */
+function malformedPdf(): Uint8Array {
+  const text = '%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n';
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0xff;
+  return out;
+}
 
 /** A scanner that fails the test if the refusal ever reaches recognition. */
 function forbiddenScanner() {
@@ -112,6 +132,11 @@ describe('importing a password-protected handout', () => {
     // The floor for the two assertions below: if these ever became the same
     // sentence, "it said password-protected" would stop being evidence that
     // the locked case was recognised at all.
+    /*
+      The sentinel. Without this, the two assertions below are satisfied by a
+      constant that matches nothing the product ever says.
+    */
+    await expect(parsePdf(malformedPdf())).rejects.toThrow(DAMAGED);
     expect(ENCRYPTED_PDF).not.toBe(DAMAGED);
 
     expect(await refusal(locked())).toBe(ENCRYPTED_PDF);
