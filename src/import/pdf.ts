@@ -131,6 +131,49 @@ function itemsToText(items: TextItem[]): string {
 }
 
 /**
+ * A page's text items, read without async-iterating a ReadableStream.
+ *
+ * WHY THIS IS NOT `page.getTextContent()`
+ *
+ * It was, and that broke every PDF import inside the iOS app while passing
+ * every test here and the whole Chromium end-to-end suite. pdfjs implements
+ * `getTextContent` as `for await (const chunk of this.streamTextContent())`,
+ * and async iteration of a `ReadableStream` is a feature **WebKit does not
+ * implement**. On iOS the stream's `Symbol.asyncIterator` is `undefined`, so
+ * the loop throws `TypeError: undefined is not a function` out of
+ * `getTextContent` — which the page loop below turned into "It appears to be
+ * damaged" about a document that was perfectly intact.
+ *
+ * Measured on a physical iPhone 12, iOS 18.6.2, WKWebView 605.1.15: both a
+ * wholly typed PDF and a part-scanned one failed identically, with the bytes
+ * verified byte-for-byte and SHA-256-identical to the originals.
+ *
+ * `getReader()` is the same stream, pulled explicitly. It is supported
+ * everywhere, including WebKit, and it is what `getTextContent` would have
+ * done had the iterator protocol been available. No global prototype is
+ * patched: a polyfill would fix this one call and leave the next one to be
+ * discovered the same way.
+ */
+async function pageTextItems(page: {
+  streamTextContent: (options?: Record<string, unknown>) => ReadableStream<{ items: unknown[] }>;
+}): Promise<TextItem[]> {
+  const reader = page.streamTextContent().getReader();
+  const items: TextItem[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value?.items) items.push(...(value.items as TextItem[]));
+    }
+  } finally {
+    // Releasing matters on the failure path too: an unreleased reader keeps
+    // the stream locked, and the page cleanup below cannot then finish.
+    reader.releaseLock();
+  }
+  return items;
+}
+
+/**
  * How to read a page that carries no text of its own.
  *
  * Absent means do not try: the web edition has no on-device recogniser, and a
@@ -258,8 +301,9 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
   try {
     for (let number = 1; number <= limit; number += 1) {
       const page = await document.getPage(number);
-      const content = await page.getTextContent();
-      const text = itemsToText(content.items as TextItem[]);
+      const text = itemsToText(
+        await pageTextItems(page as unknown as Parameters<typeof pageTextItems>[0]),
+      );
 
       if (pageHasOwnText(text)) {
         /*
