@@ -131,6 +131,49 @@ function itemsToText(items: TextItem[]): string {
 }
 
 /**
+ * A page's text items, read without async-iterating a ReadableStream.
+ *
+ * WHY THIS IS NOT `page.getTextContent()`
+ *
+ * It was, and that broke every PDF import inside the iOS app while passing
+ * every test here and the whole Chromium end-to-end suite. pdfjs implements
+ * `getTextContent` as `for await (const chunk of this.streamTextContent())`,
+ * and async iteration of a `ReadableStream` is a feature **WebKit does not
+ * implement**. On iOS the stream's `Symbol.asyncIterator` is `undefined`, so
+ * the loop throws `TypeError: undefined is not a function` out of
+ * `getTextContent` — which the page loop below turned into "It appears to be
+ * damaged" about a document that was perfectly intact.
+ *
+ * Measured on a physical iPhone 12, iOS 18.6.2, WKWebView 605.1.15: both a
+ * wholly typed PDF and a part-scanned one failed identically, with the bytes
+ * verified byte-for-byte and SHA-256-identical to the originals.
+ *
+ * `getReader()` is the same stream, pulled explicitly. It is supported
+ * everywhere, including WebKit, and it is what `getTextContent` would have
+ * done had the iterator protocol been available. No global prototype is
+ * patched: a polyfill would fix this one call and leave the next one to be
+ * discovered the same way.
+ */
+async function pageTextItems(page: {
+  streamTextContent: (options?: Record<string, unknown>) => ReadableStream<{ items: unknown[] }>;
+}): Promise<TextItem[]> {
+  const reader = page.streamTextContent().getReader();
+  const items: TextItem[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value?.items) items.push(...(value.items as TextItem[]));
+    }
+  } finally {
+    // Releasing matters on the failure path too: an unreleased reader keeps
+    // the stream locked, and the page cleanup below cannot then finish.
+    reader.releaseLock();
+  }
+  return items;
+}
+
+/**
  * How to read a page that carries no text of its own.
  *
  * Absent means do not try: the web edition has no on-device recogniser, and a
@@ -164,6 +207,28 @@ async function recognisePage(
   return text && text.trim().length > 0 ? text.trim() : null;
 }
 
+
+/**
+ * Is this failure the document's fault?
+ *
+ * "Damaged" is a claim about somebody's file, and it was being made about
+ * every failure indiscriminately. A WebKit `TypeError` — a feature this
+ * runtime lacks — reported an intact handout as damaged for a whole release,
+ * and the owner reasonably believed the file was broken because the app said
+ * so. Telling somebody their record is corrupt when it is not is the kind of
+ * wrong answer that makes a person delete the original.
+ *
+ * pdfjs names the one case it is actually sure about: `InvalidPDFException`
+ * means the bytes do not form a PDF. Everything else — an internal error, a
+ * missing runtime feature, anything unforeseen — is a failure HERE, and says
+ * so. The asymmetry is deliberate: over-reporting damage costs a person their
+ * trust in a file that was fine, while under-reporting it costs an extra
+ * sentence.
+ */
+function isDamagedDocument(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === 'InvalidPDFException';
+}
+
 export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<PdfExtraction> {
   let getDocument: (typeof import('pdfjs-dist'))['getDocument'];
   try {
@@ -187,8 +252,10 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
     }
-  } catch {
-    throw new ImportError('PDF support could not be loaded on this device.');
+  } catch (cause) {
+    throw new ImportError('PDF support could not be loaded on this device. Nothing was imported.', {
+      cause,
+    });
   }
 
   // Every flag here exists to keep a document from reaching the network. None
@@ -213,8 +280,13 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       // A damaged page should cost that page, not the whole document.
       stopAtErrors: false,
     });
-  } catch {
-    throw new ImportError('That PDF could not be opened. It may be damaged or password-protected.');
+  } catch (cause) {
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be opened. The file appears to be damaged.'
+        : 'That PDF could not be opened on this device. Nothing was imported.',
+      { cause },
+    );
   }
 
   let document;
@@ -230,9 +302,14 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
       exception can carry a path or a fragment of the document.
     */
     if (cause instanceof Error && cause.name === 'PasswordException') {
-      throw new ImportError(ENCRYPTED_PDF);
+      throw new ImportError(ENCRYPTED_PDF, { cause });
     }
-    throw new ImportError('That PDF could not be opened. It may be damaged or password-protected.');
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be opened. The file appears to be damaged.'
+        : 'That PDF could not be opened on this device. Nothing was imported.',
+      { cause },
+    );
   }
 
   const total = document.numPages;
@@ -258,8 +335,9 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
   try {
     for (let number = 1; number <= limit; number += 1) {
       const page = await document.getPage(number);
-      const content = await page.getTextContent();
-      const text = itemsToText(content.items as TextItem[]);
+      const text = itemsToText(
+        await pageTextItems(page as unknown as Parameters<typeof pageTextItems>[0]),
+      );
 
       if (pageHasOwnText(text)) {
         /*
@@ -312,9 +390,14 @@ export async function parsePdf(data: Uint8Array, scan?: PdfScanning): Promise<Pd
     */
     if (cause instanceof ImportError) throw cause;
     if (cause instanceof Error && cause.name === 'PasswordException') {
-      throw new ImportError(ENCRYPTED_PDF);
+      throw new ImportError(ENCRYPTED_PDF, { cause });
     }
-    throw new ImportError('That PDF could not be read. It appears to be damaged.');
+    throw new ImportError(
+      isDamagedDocument(cause)
+        ? 'That PDF could not be read. The file appears to be damaged.'
+        : 'That PDF could not be read on this device. Nothing was imported.',
+      { cause },
+    );
   } finally {
     // Destroying the loading task tears down the document and its worker.
     await loadingTask.destroy().catch(() => undefined);

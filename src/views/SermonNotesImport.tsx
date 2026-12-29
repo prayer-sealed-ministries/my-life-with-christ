@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileChooser } from '../components/FileChooser';
 import { Button, LiveRegion, Spinner } from '../components/ui';
 import { Markdown } from '../components/Markdown';
-import { ImportError } from '../import/limits';
+import { ImportError, asImportFailure } from '../import/limits';
 import { acceptIncomingDocument, type IncomingDocument } from '../import/incoming';
 import {
   MAX_SERMON_NOTES_BYTES,
@@ -90,7 +90,16 @@ export function SermonNotesImport({
   */
   const { scanner } = usePlatform();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  /*
+    The failure itself, not a sentence about it.
+
+    Only `error.message` is ever rendered; the original exception rides along
+    as its `cause` and is never shown. Keeping the object is what stops the
+    last catch in the chain from destroying the one piece of evidence that
+    explains a failure — the omission that let a WebKit `TypeError` masquerade
+    as a damaged file.
+  */
+  const [error, setError] = useState<ImportError | null>(null);
   const [proposal, setProposal] = useState<SermonNotesProposal | null>(null);
   const [confirmingReplace, setConfirmingReplace] = useState(false);
   /**
@@ -107,19 +116,15 @@ export function SermonNotesImport({
     // Cancelling is an ordinary outcome. No error, no state, nothing changed.
     if (!file) return;
 
-    setError('');
+    setError(null);
     setProposal(null);
     setBusy(true);
     try {
       setProposal(await readSermonNotes(file.bytes, file.name, file.mimeType, scanner));
     } catch (cause) {
       // An ImportError carries wording written for a person. Anything else is
-      // a library's internal message and must not reach the screen.
-      setError(
-        cause instanceof ImportError
-          ? cause.message
-          : 'That file could not be read. It may be damaged, or in a format this app does not import.',
-      );
+      // wrapped, so the original survives as `cause` without reaching the screen.
+      setError(asImportFailure(cause));
     } finally {
       setBusy(false);
     }
@@ -141,7 +146,7 @@ export function SermonNotesImport({
     read.current = incoming;
 
     let cancelled = false;
-    setError('');
+    setError(null);
     setProposal(null);
     setBusy(true);
 
@@ -155,11 +160,7 @@ export function SermonNotesImport({
         if (!cancelled) setProposal(result);
       } catch (cause) {
         if (cancelled) return;
-        setError(
-          cause instanceof ImportError
-            ? cause.message
-            : 'That file could not be read. It may be damaged, or in a format this app does not import.',
-        );
+        setError(asImportFailure(cause));
       } finally {
         if (!cancelled) setBusy(false);
       }
@@ -238,9 +239,14 @@ export function SermonNotesImport({
             disabled={busy}
             buttonLabel="Choose a file…"
             onFile={(file) => void onFile(file)}
-            onError={() => {
+            onError={(cause) => {
               setProposal(null);
-              setError('That file could not be opened or read. Nothing was changed.');
+              // The chooser hands over why it failed; keep it as the cause.
+              setError(
+                new ImportError('That file could not be opened or read. Nothing was changed.', {
+                  cause,
+                }),
+              );
             }}
           />
 
@@ -251,7 +257,7 @@ export function SermonNotesImport({
               role="alert"
               className="mt-3 break-words rounded-control border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100"
             >
-              {error}
+              {error.message}
             </p>
           ) : null}
 
@@ -369,7 +375,7 @@ export function SermonNotesImport({
 
       <LiveRegion
         message={
-          error ||
+          error?.message ||
           (proposal
             ? `${proposal.characters.toLocaleString()} characters read from ${proposal.material.filename}. Nothing has been saved yet.`
             : '')
