@@ -1,33 +1,32 @@
 /**
  * The front door.
  *
- * Someone arriving here is usually in one of two moods: they want to read
- * something, or a sermon just started and they need a box to type in. Six large
- * targets cover both, and the page says plainly what the app is and where the
- * writing lives — on this device, not on someone's server. That is a promise the
- * product makes, so it is stated at the entrance rather than buried in settings.
+ * Two things, and the owner's decision of 2026-12-30 is that it is only two:
+ * pick up where you left off, and one button that starts something new. The
+ * page used to carry six large cards — Sermon note, Prayer, Reflection, Read
+ * Scripture, Topics, Search — which was a second copy of the navigation. The
+ * bottom bar and the header already carry Write, My Journal, Bible and Search,
+ * and "Write" leads to the same three-way choice the cards offered. A person
+ * standing in a pew does not need to be asked twice what they want.
+ *
+ * What stays: today's date, unfinished writing offered back, the entries
+ * written recently, the book the journal becomes, and the paragraph saying
+ * where the writing lives — on this device, not on someone's server. That is a
+ * promise the product makes, so it is stated at the entrance rather than
+ * buried in settings.
  */
 
-import { useEffect, useId, useState, type ReactElement } from 'react';
+import { useEffect, useId, useState } from 'react';
 
-import { Link, type Route } from '../app/router';
+import { Link } from '../app/router';
 import { useStorageQuery } from '../app/storage';
 import { readIntro, rememberIntro } from './home-intro';
 import { cardClasses } from '../components/styles';
-import {
-  BookIcon,
-  PenIcon,
-  PrayIcon,
-  ReflectIcon,
-  SearchIcon,
-  TopicsIcon,
-  VolumeIcon,
-} from '../components/icons';
+import { PenIcon, VolumeIcon } from '../components/icons';
 import { Spinner } from '../components/ui';
 import type { Entry, EntryDraft, EntryKind } from '../types';
 import { isResumable } from '../lib/drafts';
 import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
-import { LAUNCH_ACTIONS } from '../app/launch-actions';
 
 /** How many recent entries the front page shows. A glance, not a list. */
 const RECENT_COUNT = 3;
@@ -130,87 +129,6 @@ function formatDay(iso: string): string {
 }
 
 /**
- * The six things a person actually opens this app to do.
- *
- * Three of them write and three of them look something up, and they are
- * ordered that way: a sermon has started and you need a box, or it has not and
- * you are reading. Prayer and Reflection are here because the route can now
- * say which kind it wants — `#/entry/new?kind=prayer` opens a blank entry
- * already set to Prayer. Before that the only honest thing was to leave them
- * out, because a card that opened the ordinary sermon form would have been a
- * card that lied.
- *
- * Only the sermon note is featured, and that is a statement about frequency
- * rather than worth: it is the one written in a hurry, standing up, while
- * somebody is still talking. The other five carry the ordinary card surface,
- * which is the same surface every other tappable thing on this page has.
- */
-const ACTIONS: Array<{
-  route: Route;
-  label: string;
-  description: string;
-  Icon: (props: { className?: string }) => ReactElement;
-  /**
-   * The icon chip's colour.
-   *
-   * A tint per action, so the row reads as a considered set rather than one
-   * bright tile among five grey ones. These are decoration and nothing else —
-   * the accent is still reserved for interaction and selection, and the
-   * primary action is the only thing wearing it. See the note beside the
-   * tokens in src/index.css.
-   */
-  tint?: string;
-  primary?: boolean;
-}> = [
-  {
-    // The same destination the Android launcher shortcut selects, read from
-    // the one table rather than written twice. Home and the shortcut are two
-    // doorways into one editor, and a second spelling here is how they would
-    // quietly stop being the same door.
-    route: LAUNCH_ACTIONS['sermon-fast-capture'],
-    label: 'Sermon note',
-    description: 'Start writing now',
-    Icon: PenIcon,
-    primary: true,
-  },
-  {
-    route: { name: 'newEntry', kind: 'prayer' },
-    label: 'Prayer',
-    description: 'Record a prayer',
-    tint: 'bg-chip-prayer text-chip-prayer-ink',
-    Icon: PrayIcon,
-  },
-  {
-    route: { name: 'newEntry', kind: 'reflection' },
-    label: 'Reflection',
-    description: 'Write what this meant to you',
-    tint: 'bg-chip-reflect text-chip-reflect-ink',
-    Icon: ReflectIcon,
-  },
-  {
-    route: { name: 'browse' },
-    label: 'Read Scripture',
-    description: 'Open the Bible',
-    Icon: BookIcon,
-    tint: 'bg-chip-scripture text-chip-scripture-ink',
-  },
-  {
-    route: { name: 'topics' },
-    label: 'Topics',
-    description: 'What you are facing',
-    Icon: TopicsIcon,
-    tint: 'bg-chip-topics text-chip-topics-ink',
-  },
-  {
-    route: { name: 'search', query: '' },
-    label: 'Search',
-    description: 'Find anything you wrote',
-    Icon: SearchIcon,
-    tint: 'bg-chip-search text-chip-search-ink',
-  },
-];
-
-/**
  * Today, in the reader's own locale, computed on the device.
  *
  * No network, no "day 14 of a streak", no count of anything. It is a quiet
@@ -308,70 +226,30 @@ export default function HomeView() {
       </header>
 
       {/*
-        Two columns where there is room, one where there is not.
+        One button, and the three-way choice behind it.
 
-        The breakpoint is in `rem`, not pixels, and that is the whole trick: a
-        reader who enlarges their browser text moves it with them. At the default
-        size 22.5rem is 360px, so an ordinary phone gets two columns; at doubled
-        text it is 720px, so the same phone gets one — which is what you want,
-        because two columns of 32px text on a 390px screen is three words on four
-        lines. `auto-rows-fr` keeps a card whose description wraps from leaving
-        its neighbour short.
+        The owner's decision of 2026-12-30: "Home is for picking up where you
+        left off, plus one Start writing button that opens the same choice. No
+        second set of type buttons." It goes to `#/write`, which is the same
+        destination the bottom bar's Write tab reaches — one door, two ways to
+        it, rather than two doors that have to be kept in step.
 
-        Three across once there is room, not four. With six actions four
-        columns makes a row of four and an orphaned row of two, which reads as
-        a page that ran out rather than a set; three gives two full rows of
-        three. At two columns a 768px page gave each card 530px with the words
-        in the top-left corner, which read as empty rectangles rather than
-        things to do, so the wide breakpoint stays.
-
-        `min-w-0` on each item is not decoration: a grid item defaults to
-        min-width:auto and refuses to shrink below its own content, so at 320px
-        with doubled text the cards rendered 338px wide in a 280px column and
-        took the whole page sideways with them.
+        `w-full` on a phone and only as wide as its words above that: a primary
+        action spanning 768px of a laptop reads as a banner rather than as a
+        thing to press.
       */}
-      <ul className="mt-5 grid auto-rows-fr gap-3 min-[22.5rem]:grid-cols-2 min-[48rem]:grid-cols-3">
-        {ACTIONS.map(({ route, label, description, Icon, primary, tint }) => (
-          <li key={label} className="flex min-w-0">
-            <Link
-              to={route}
-              /*
-                Icon beside the words in the middle, icon above them at both
-                ends — and the low end is the one that was wrong.
-
-                A card puts the icon on the left when there is room for the
-                label beside it. Measured: the icon, the gap, the card's own
-                padding and the page's come to 8.1rem, and the longest label
-                needs about 8 — so below roughly 17rem of viewport the label
-                has nowhere to go. It did not fail by overflowing, which is why
-                nothing caught it: `break-word` did as it was told and a reader
-                at 320px with 200% text got "Ser / mo / n / not / e" down five
-                lines of a card. Stacking gives the label the whole width.
-
-                Both bounds are in rem so the reader's own text size moves
-                them, which is the entire point: at 200% text a 320px phone is
-                a 10rem viewport, and 10rem of anything cannot hold a row.
-              */
-              className={`flex h-full w-full items-center gap-3.5 p-4 ${cardClasses({
-                featured: primary,
-                interactive: true,
-              })} active:brightness-95 max-[17rem]:flex-col max-[17rem]:items-start max-[17rem]:gap-3 min-[22.5rem]:flex-col min-[22.5rem]:items-start min-[22.5rem]:gap-3 min-[22.5rem]:p-5`}
-            >
-              <span
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control ${
-                  primary ? 'bg-accent text-accent-ink' : (tint ?? 'bg-raised text-ink-soft')
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-serif text-base font-semibold text-ink">{label}</span>
-                <span className="mt-0.5 block text-sm text-ink-soft">{description}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-5">
+        <Link
+          to={{ name: 'write' }}
+          className={`inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control bg-accent px-5 py-3 font-serif text-base font-semibold text-accent-ink hover:brightness-95 active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:w-auto`}
+        >
+          <PenIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>Start writing</span>
+        </Link>
+        <p className="measure mt-2 text-sm text-ink-soft">
+          Sermon notes, a prayer, or a reflection.
+        </p>
+      </div>
 
       {/*
         Picking up where they left off, before anything else on the page.

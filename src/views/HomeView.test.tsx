@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RouterProvider } from '../app/router';
 import { StorageContextProvider } from '../app/storage';
 import { DexieStorageProvider } from '../storage/db';
+import { examinedAtLeast } from '../testing/floor';
 import type { Entry } from '../types';
 import HomeView from './HomeView';
 
@@ -67,29 +68,43 @@ describe('HomeView', () => {
     expect(screen.getByText(/no account/i)).toBeInTheDocument();
   });
 
-  it('offers each way in', async () => {
+  it('offers one way in, and no second set of type buttons', async () => {
     const provider = freshProvider();
     await provider.open();
 
     renderHome(provider);
 
-    // Each to a route that already exists.
-    //
-    // Sermon note names its kind rather than relying on the editor's default,
-    // because it is the same destination the Android launcher shortcut
-    // selects — one door, reachable two ways. See src/app/launch-actions.ts.
-    const expected: Array<[RegExp, string]> = [
-      [/Sermon note/, '#/entry/new?kind=sermon'],
-      [/^Prayer/, '#/entry/new?kind=prayer'],
-      [/^Reflection/, '#/entry/new?kind=reflection'],
-      [/Read Scripture/, '#/browse'],
-      [/^Topics/, '#/topics'],
-      [/^Search/, '#/search'],
-    ];
+    // The owner's decision of 2026-12-30. Home used to carry six cards —
+    // Sermon note, Prayer, Reflection, Read Scripture, Topics, Search — which
+    // was the navigation again, in larger type. One button now, to the same
+    // three-way choice the Write tab opens.
+    expect(screen.getByRole('link', { name: /Start writing/ })).toHaveAttribute(
+      'href',
+      '#/write',
+    );
 
-    for (const [name, target] of expected) {
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', target);
+    const gone = [
+      /Sermon note/,
+      /^Prayer/,
+      /^Reflection/,
+      /Read Scripture/,
+      /^Topics/,
+      /^Search/,
+    ];
+    for (const name of gone) {
+      expect(
+        screen.queryByRole('link', { name }),
+        `Home is offering ${name} again`,
+      ).toBeNull();
     }
+    examinedAtLeast(gone.length, 6, 'cards checked for having left Home');
+
+    // And exactly one thing to press: a page with one action must not have
+    // grown a second one somewhere else.
+    const starts = screen
+      .getAllByRole('link')
+      .filter((link) => /^#\/(write|entry\/new)/.test(link.getAttribute('href') ?? ''));
+    expect(starts).toHaveLength(1);
   });
 
   it('shows the most recent entries, newest first, once some exist', async () => {

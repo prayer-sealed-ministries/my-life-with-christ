@@ -153,25 +153,41 @@ test('write and save an entry using only the keyboard', async ({ page }) => {
   await page.goto('#/');
   await page.waitForLoadState('networkidle');
 
-  // Tab until the "Sermon note" action is reached. Bounded, so a focus trap
-  // fails the test rather than hanging it.
-  let reached = false;
-  const seen: string[] = [];
-  for (let i = 0; i < 40 && !reached; i += 1) {
-    await page.keyboard.press('Tab');
-    const state = await focused(page);
-    seen.push(`${state.tag}:${state.label.slice(0, 30)}`);
+  /*
+   * Tab to the thing that starts an entry and press it. Bounded, so a focus
+   * trap fails the test rather than hanging it.
+   *
+   * Two stops now, not one. Home carried a "Sermon note" card until the
+   * owner's decision of 2026-12-30 took the second set of type buttons off
+   * it; the way in is "Start writing", and the kind is chosen on the page it
+   * opens. The property being tested is unchanged and is the one that
+   * matters: a person with no mouse can get from the front page to a sermon
+   * note, seeing where they are at every stop.
+   */
+  async function tabTo(label: RegExp, what: string) {
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      await page.keyboard.press('Tab');
+      const state = await focused(page);
+      seen.push(`${state.tag}:${state.label.slice(0, 30)}`);
 
-    if (state.tag !== 'BODY') {
-      expect(
-        state.focusIndicator,
-        `no visible focus indicator on ${state.tag} "${state.label}" (outline: ${state.outline})`,
-      ).toBe(true);
+      if (state.tag !== 'BODY') {
+        expect(
+          state.focusIndicator,
+          `no visible focus indicator on ${state.tag} "${state.label}" (outline: ${state.outline})`,
+        ).toBe(true);
+      }
+      if (label.test(state.label)) return;
     }
-    if (/sermon note/i.test(state.label)) reached = true;
+    throw new Error(`never reached ${what} by tabbing. Stops: ${seen.join(' → ')}`);
   }
-  expect(reached, `never reached "Sermon note" by tabbing. Stops: ${seen.join(' → ')}`).toBe(true);
 
+  await tabTo(/start writing/i, '"Start writing"');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/#\/write$/);
+  await expect(page.locator('main h1')).toBeVisible();
+
+  await tabTo(/start sermon notes/i, '"Start sermon notes"');
   await page.keyboard.press('Enter');
   await page.waitForURL(/#\/entry\/new/);
   await expect(page.locator('main h1')).toBeVisible();

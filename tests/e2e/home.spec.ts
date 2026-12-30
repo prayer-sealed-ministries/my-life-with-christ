@@ -1,11 +1,17 @@
 /**
  * Home, in a real browser, at the sizes and text settings people actually use.
  *
+ * What Home is for changed on 2026-12-30, by the owner's decision: "Home is for
+ * picking up where you left off, plus one Start writing button that opens the
+ * same choice. No second set of type buttons." It used to carry six large
+ * cards, which were the navigation again in bigger type — and the bottom bar
+ * and the header already carry Write, My Journal, Bible and Search.
+ *
  * The unit tests own what Home offers and where each thing goes. What only a
- * rendered page can answer is whether it survives being narrow, being enlarged,
- * and being looked at: whether the action cards reflow instead of clipping,
- * whether the page ever scrolls sideways, and whether the one sentence a reader
- * must never lose is still on screen.
+ * rendered page can answer is whether it survives being narrow, being
+ * enlarged, and being looked at: whether anything clips, whether the page ever
+ * scrolls sideways, and whether the one sentence a reader must never lose is
+ * still on screen.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -13,23 +19,24 @@ import { expect, test, type Page } from '@playwright/test';
 import { examinedAtLeast } from './floor';
 import { dismissWelcome, seedEntries, SEED_ENTRIES } from './seed';
 
-/** In the order Home offers them: the three that write, then the three that find. */
-const ACTIONS = [
-  { name: 'Sermon note', href: '#/entry/new?kind=sermon' },
-  { name: 'Prayer', href: '#/entry/new?kind=prayer' },
-  { name: 'Reflection', href: '#/entry/new?kind=reflection' },
-  { name: 'Read Scripture', href: '#/browse' },
-  { name: 'Topics', href: '#/topics' },
-  { name: 'Search', href: '#/search' },
+/** The one action. Scoped to <main>: the chrome has a Write link of its own. */
+const startWriting = (page: Page) =>
+  page.locator('main').getByRole('link', { name: /Start writing/ });
+
+/**
+ * What Home used to offer, kept by name.
+ *
+ * A test that only asserts the new button would pass with all six cards still
+ * underneath it, which is the arrangement the owner asked to be rid of.
+ */
+const RETIRED_CARDS = [
+  'Sermon note',
+  'Prayer',
+  'Reflection',
+  'Read Scripture',
+  'Topics',
+  'Search',
 ] as const;
-
-/** The action grid: one column, then two at 22.5rem, then three at 48rem. */
-const expectedColumns = (width: number) => (width >= 768 ? 3 : width >= 360 ? 2 : 1);
-
-// Scoped to <main>: from 768px the header's own navigation also has links
-// called Topics and Search, and an unscoped match finds both.
-const actionCard = (page: Page, name: string) =>
-  page.locator('main').getByRole('link', { name: new RegExp(`^${name}`) });
 
 async function arrive(page: Page, width: number, height = 900) {
   await page.setViewportSize({ width, height });
@@ -42,61 +49,63 @@ async function arrive(page: Page, width: number, height = 900) {
 
 /** What the rendered page is doing, measured rather than assumed. */
 const layout = (page: Page) =>
-  page.evaluate(() => {
-    const grid = document.querySelector('main ul');
-    return {
-      columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      // A card shorter than its own content is a card that is hiding text.
-      clipped: [...document.querySelectorAll('main a')].filter(
-        (el) => el.scrollHeight > el.clientHeight + 2,
-      ).length,
-      h1InMain: document.querySelectorAll('main h1').length,
-      h1Anywhere: document.querySelectorAll('h1').length,
-    };
-  });
+  page.evaluate(() => ({
+    pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    // Anything shorter than its own content is hiding text.
+    clipped: [...document.querySelectorAll('main a')].filter(
+      (el) => el.scrollHeight > el.clientHeight + 2,
+    ).length,
+    h1InMain: document.querySelectorAll('main h1').length,
+    h1Anywhere: document.querySelectorAll('h1').length,
+  }));
 
 test.describe('the way in', () => {
-  test('offers every action, each to somewhere that exists', async ({ page }) => {
+  test('is one button, and leads to the chooser', async ({ page }) => {
     await arrive(page, 390);
 
-    const hrefs: string[] = [];
-    for (const { name } of ACTIONS) {
-      const card = actionCard(page, name);
-      await expect(card, `${name} is not on Home`).toBeVisible();
-      hrefs.push((await card.getAttribute('href')) ?? '');
+    const start = startWriting(page);
+    await expect(start, 'Home has no way to start writing').toBeVisible();
+    await expect(start).toHaveAttribute('href', '#/write');
+
+    // And nothing else on the page starts an entry: a second set of type
+    // buttons is exactly what this replaced.
+    const starters = await page
+      .locator('main a')
+      .evaluateAll((els) =>
+        els
+          .map((el) => el.getAttribute('href') ?? '')
+          .filter((href) => /^#\/(write|entry\/new)/.test(href)),
+      );
+    expect(starters, `Home offers ${starters.length} ways to start an entry`).toEqual(['#/write']);
+
+    for (const name of RETIRED_CARDS) {
+      await expect(
+        page.locator('main').getByRole('link', { name: new RegExp(`^${name}`) }),
+        `Home is offering ${name} again`,
+      ).toHaveCount(0);
     }
-    examinedAtLeast(hrefs.length, 6, 'quick actions checked');
-    expect(hrefs).toEqual(ACTIONS.map((action) => action.href));
+    examinedAtLeast(RETIRED_CARDS.length, 6, 'retired cards checked');
   });
 
-  test('opens Prayer and Reflection already set to that kind', async ({ page }) => {
-    // The point of the two new cards. A card that opened the ordinary sermon
-    // form would look identical from the outside and be a lie, so the check is
-    // what the editor's Kind field says after following the link.
-    for (const { name, href } of [
-      { name: 'Prayer', href: '#/entry/new?kind=prayer' },
-      { name: 'Reflection', href: '#/entry/new?kind=reflection' },
-    ]) {
+  test('reaches each kind through the chooser, in two taps', async ({ page }) => {
+    // The whole path, because the destination is what matters: a button that
+    // said Start writing and opened a sermon would be the thing the chooser
+    // exists to prevent.
+    for (const [card, kind, box] of [
+      ['Start sermon notes', 'sermon', 'Notes'],
+      ['Prayer', 'prayer', 'Prayer'],
+      ['Reflection', 'reflection', 'Reflection'],
+    ] as const) {
       await arrive(page, 390);
-      await actionCard(page, name).click();
-      await expect(page).toHaveURL(new RegExp(href.replace('?', '\\?')));
-      await expect(page.getByLabel('Kind', { exact: true })).toHaveValue(name.toLowerCase());
-    }
-  });
+      await startWriting(page).click();
+      await expect(page).toHaveURL(/#\/write$/);
 
-  test('opens the same sermon destination the launcher shortcut does', async ({ page }) => {
-    // Sermon note used to link to the bare `#/entry/new` and lean on the
-    // editor's default kind. It now names the kind, because it is the same
-    // destination the Android shortcut selects — one door, two ways to it. A
-    // shortcut relying on that default would have quietly pointed elsewhere
-    // the day it changed, with nothing failing.
-    await arrive(page, 390);
-    await actionCard(page, 'Sermon note').click();
-    await expect(page).toHaveURL(/#\/entry\/new\?kind=sermon$/);
-    await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('sermon');
-    // And the caret is already where the writing goes.
-    await expect(page.getByRole('textbox', { name: 'Notes' })).toBeFocused();
+      await page.locator('main').getByRole('link', { name: new RegExp(`^${card}`) }).click();
+      await expect(page).toHaveURL(new RegExp(`#/entry/new\\?kind=${kind}$`));
+      await expect(page.getByLabel('Kind', { exact: true })).toHaveValue(kind);
+      // And the cursor is already in the box that kind is about.
+      await expect(page.getByRole('textbox', { name: box, exact: true })).toBeFocused();
+    }
   });
 
   test('the bare new-entry route still works, for any link that predates this', async ({ page }) => {
@@ -107,30 +116,22 @@ test.describe('the way in', () => {
     await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('sermon');
   });
 
-  test('gives each card a tap target worth aiming at', async ({ page }) => {
+  test('gives the button a tap target worth aiming at, and shows its focus', async ({ page }) => {
     await arrive(page, 390);
 
-    for (const { name } of ACTIONS) {
-      const box = await actionCard(page, name).boundingBox();
-      expect(box, `${name} did not render`).not.toBeNull();
-      // The whole card navigates, so the whole card has to be comfortably
-      // tappable — not a small label inside a large-looking box.
-      expect(box!.height, `${name} is too short to tap`).toBeGreaterThanOrEqual(44);
-      expect(box!.width, `${name} is too narrow to tap`).toBeGreaterThanOrEqual(120);
-    }
-  });
+    const box = await startWriting(page).boundingBox();
+    expect(box, 'Start writing did not render').not.toBeNull();
+    expect(box!.height, 'Start writing is too short to tap').toBeGreaterThanOrEqual(44);
+    expect(box!.width, 'Start writing is too narrow to tap').toBeGreaterThanOrEqual(120);
 
-  test('takes focus in order, and shows where it is', async ({ page }) => {
-    await arrive(page, 1280);
-    await actionCard(page, 'Sermon note').focus();
-
+    await startWriting(page).focus();
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
       const outline = el ? getComputedStyle(el, ':focus-visible').outlineStyle : 'none';
       return { href: el?.getAttribute('href'), outline };
     });
-    expect(focused.href, 'focus did not land on the first action').toBe('#/entry/new?kind=sermon');
-    expect(focused.outline, 'the focused card shows no outline').not.toBe('none');
+    expect(focused.href, 'focus did not land on the one action').toBe('#/write');
+    expect(focused.outline, 'the focused button shows no outline').not.toBe('none');
   });
 });
 
@@ -161,33 +162,42 @@ test.describe('it holds together when squeezed', () => {
       await arrive(page, width);
       const result = await layout(page);
 
-      expect(result.columns, `wrong action layout at ${width}px`).toBe(expectedColumns(width));
       expect(result.pageOverflow, `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(1);
-      expect(result.clipped, `a card is clipping its own text at ${width}px`).toBe(0);
+      expect(result.clipped, `something is clipping its own text at ${width}px`).toBe(0);
       expect(result.h1InMain).toBe(1);
       expect(result.h1Anywhere, `more than one h1 at ${width}px`).toBe(1);
 
-      for (const { name } of ACTIONS) {
-        await expect(actionCard(page, name), `${name} vanished at ${width}px`).toBeVisible();
-      }
+      await expect(startWriting(page), `Start writing vanished at ${width}px`).toBeVisible();
     });
   }
 
-  test('drops to one column when the reader enlarges their text', async ({ page }) => {
+  test('survives the reader enlarging their own text', async ({ page }) => {
     // The real mechanism, not a page-level font override: media queries cannot
-    // see `html { font-size: 200% }`, and the breakpoint is in rem precisely so
-    // that a reader's own text size moves it. See nav-breakpoint.spec.ts.
+    // see `html { font-size: 200% }`. See nav-breakpoint.spec.ts.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Page.enable');
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 32 } });
 
-    await arrive(page, 390);
+    await arrive(page, 320);
     await expect(page.locator('html')).toHaveCSS('font-size', '32px');
 
     const result = await layout(page);
-    expect(result.columns, 'two columns of doubled text on a phone').toBe(1);
     expect(result.pageOverflow, 'the page scrolls sideways at doubled text').toBeLessThanOrEqual(1);
-    expect(result.clipped, 'a card clipped its text at doubled text').toBe(0);
+    expect(result.clipped, 'something clipped its text at doubled text').toBe(0);
+
+    // The button's own words, not broken apart. This is the failure the old
+    // six cards had at this exact size: "Ser / mo / n / not / e", down five
+    // lines, with nothing overflowing and every assertion satisfied.
+    // The words themselves, not the box: the button's own padding is most of
+    // a line at this text size, and measuring the anchor would report three
+    // lines for a label sitting on two.
+    const lines = await startWriting(page).evaluate((el) => {
+      const label = el.querySelector('span');
+      if (!label) return 99;
+      const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight) || 1;
+      return Math.round(label.getBoundingClientRect().height / lineHeight);
+    });
+    expect(lines, `Start writing is broken across ${lines} lines`).toBeLessThanOrEqual(2);
   });
 });
 
@@ -204,10 +214,6 @@ test.describe('what a journal shows of itself', () => {
     await seedEntries(page, SEED_ENTRIES);
     await page.waitForLoadState('networkidle');
 
-    // Scoped to the "Recently written" region, not filtered by label. The quick
-    // actions now include Prayer and Reflection, whose hrefs also begin
-    // `#/entry/` — an exclusion list of names would have had to grow with every
-    // card added, and would have silently stopped excluding anything.
     const cards = page.locator('section[aria-labelledby="recent-heading"] a[href^="#/entry/"]');
     const count = await cards.count();
     expect(count, 'Home grew into a second timeline').toBeLessThanOrEqual(3);
@@ -245,62 +251,17 @@ test.describe('the promise that cannot be collapsed', () => {
     await toggle.click();
     await expect(page.getByText(/A place to read the Bible and keep what you hear/)).toBeVisible();
 
-    // Below the things a person came to do, not above them.
+    // Below the thing a person came to do, not above it.
     const order = await page.evaluate(() => {
-      const actions = document.querySelector('main ul a');
+      const action = document.querySelector('main a[href="#/write"]');
       const intro = [...document.querySelectorAll('main button')].find((b) =>
         /what is this/i.test(b.textContent ?? ''),
       );
-      if (!actions || !intro) return 'missing';
-      return actions.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING
+      if (!action || !intro) return 'missing';
+      return action.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING
         ? 'after'
         : 'before';
     });
-    expect(order, 'the explanation is back above the actions').toBe('after');
+    expect(order, 'the explanation is back above the action').toBe('after');
   });
-});
-
-test.describe('the cards stay readable when the reader enlarges their text', () => {
-  /** How many lines each action's own name is broken across. */
-  const labelLines = (page: Page) =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('main ul a')].map((card) => {
-        const label = card.querySelector('span:last-child > span') as HTMLElement;
-        const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight) || 1;
-        return {
-          text: (label.textContent ?? '').trim(),
-          lines: Math.round(label.getBoundingClientRect().height / lineHeight),
-        };
-      }),
-    );
-
-  for (const width of [320, 390]) {
-    test(`does not break a card's own name apart at ${width}px and 200% text`, async ({ page }) => {
-      // Found by looking at the screenshots rather than by any assertion, which
-      // is why this one exists: at 320px with doubled text the icon took most
-      // of the row and "Sermon note" came out as "Ser / mo / n / not / e" down
-      // five lines. Nothing overflowed and reflow passed — `break-word` did
-      // exactly as it was told — so every check in the suite was satisfied by a
-      // card no one could read.
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.enable');
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 32 } });
-
-      await arrive(page, width);
-      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
-
-      const labels = await labelLines(page);
-      examinedAtLeast(labels.length, 6, `action labels measured at ${width}px`);
-
-      const broken = labels.filter((label) => label.lines > 2);
-      expect(
-        broken.map((label) => `${label.text}: ${label.lines} lines`).join('\n'),
-        `a card's name is broken across more than two lines at ${width}px and 200% text`,
-      ).toBe('');
-
-      const result = await layout(page);
-      expect(result.pageOverflow, `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(1);
-      expect(result.clipped, 'a card clipped its text').toBe(0);
-    });
-  }
 });
