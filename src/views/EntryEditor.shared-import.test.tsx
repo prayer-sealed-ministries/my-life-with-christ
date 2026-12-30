@@ -205,8 +205,21 @@ describe('a share cannot take somebody’s unfinished writing', () => {
     const marker = 'UNIQUE MARKER: he began with the vine.';
     fireEvent.change(await screen.findByLabelText('Notes'), { target: { value: marker } });
     await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
+    /*
+      Wait for the write under the clock that scheduled it.
+
+      `vi.useRealTimers()` discards whatever is still on the fake clock, and
+      the debounce is scheduled from a React effect that can run during the
+      advance rather than before it — so the timer is occasionally due after
+      the advance ends and is thrown away with the clock. Measured in
+      `EntryEditor.fast-capture.test.tsx`, where the same two lines failed
+      about one run in fifty.
+    */
+    for (let step = 0; step < 100 && (await db.listDrafts()).length === 0; step += 1) {
+      await vi.advanceTimersByTimeAsync(20);
+    }
     vi.useRealTimers();
-    await waitFor(async () => expect((await db.listDrafts()).length).toBe(1));
+    expect((await db.listDrafts()).length).toBe(1);
     const [before] = await db.listDrafts();
 
     // A handout arrives and is reviewed in a fresh editor, as a share opens.

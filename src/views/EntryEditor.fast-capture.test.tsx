@@ -63,6 +63,32 @@ function mountCapture(provider: DexieStorageProvider) {
 
 const notes = () => screen.findByLabelText('Notes');
 
+/**
+ * Let the debounced write land, and only then hand the clock back.
+ *
+ * `vi.useRealTimers()` DISCARDS whatever is still scheduled on the fake clock.
+ * The debounce is scheduled from a React effect, and under fake timers with
+ * `shouldAdvanceTime` that effect can run during the advance rather than
+ * before it — so the 400ms timer is occasionally due AFTER the advance
+ * finishes, and switching clocks at that moment throws it away. The write then
+ * never happens: measured at the moment of failure, the typed words were still
+ * in the box, no draft existed, two more seconds of real time changed nothing,
+ * and a single further keystroke wrote it immediately.
+ *
+ * It is a fact about the test's clock and not about the editor — the autosaver
+ * had nothing in flight to lose — but it cost a 1-in-50 failure in a lane whose
+ * whole subject is not losing words, which is the worst possible place for a
+ * test nobody can trust. So the clock is advanced until the draft is actually
+ * there, and the handover happens after.
+ */
+async function draftLands(provider: DexieStorageProvider, expected = 1): Promise<void> {
+  for (let step = 0; step < 100; step += 1) {
+    if ((await provider.listDrafts()).length >= expected) break;
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  vi.useRealTimers();
+}
+
 describe('what the shortcut opens', () => {
   it('is a sermon, already chosen', async () => {
     mountCapture(db);
@@ -111,9 +137,9 @@ describe('the first words are safe without pressing anything', () => {
     const typed = 'He opened on the vine and the branches, and did not hurry.';
     fireEvent.change(box, { target: { value: typed } });
     await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
-    vi.useRealTimers();
+    await draftLands(db);
 
-    await waitFor(async () => expect((await db.listDrafts()).length).toBe(1));
+    expect((await db.listDrafts()).length).toBe(1);
     const [draft] = await db.listDrafts();
     expect(draft.form.kind).toBe('sermon');
     expect(draft.form.notes).toBe(typed);
@@ -149,8 +175,8 @@ describe('a second sermon never lands on the first', () => {
     mountCapture(db);
     fireEvent.change(await notes(), { target: { value: 'Last Sunday, unfinished.' } });
     await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
-    vi.useRealTimers();
-    await waitFor(async () => expect((await db.listDrafts()).length).toBe(1));
+    await draftLands(db);
+    expect((await db.listDrafts()).length).toBe(1);
     const first = (await db.listDrafts())[0];
 
     // Another service, the same shortcut.
@@ -170,9 +196,9 @@ describe('a second sermon never lands on the first', () => {
 
     fireEvent.change(box, { target: { value: 'This Sunday, different church.' } });
     await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
-    vi.useRealTimers();
+    await draftLands(again, 2);
 
-    await waitFor(async () => expect((await again.listDrafts()).length).toBe(2));
+    expect((await again.listDrafts()).length).toBe(2);
     const drafts = await again.listDrafts();
     const ids = drafts.map((each) => each.id);
     expect(new Set(ids).size).toBe(2);
