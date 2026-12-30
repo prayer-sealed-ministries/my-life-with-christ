@@ -166,6 +166,66 @@ describe('a prayer does not offer an import above the prayer', () => {
   });
 });
 
+describe('"Add more" reveals each field once', () => {
+  /*
+   * Found by opening the built app and counting, not by reading the code.
+   *
+   * The topic section is one JSX value placed in two positions — on the sheet
+   * for a prayer and inside the panel for every other kind — and the panel's
+   * placement was not excluding the kinds that already had it. Pressing "Add
+   * more" on a prayer rendered it twice: two Topics headings, two "Add a
+   * topic" selects, and two controls carrying the same id, so the label
+   * pointed at whichever the browser found first and a screen reader was
+   * offered the same control twice.
+   */
+  for (const kind of ['prayer', 'reflection'] as const) {
+    it(`shows one Topics section on a ${kind}, open or closed`, async () => {
+      mount(kind);
+      await ready(kind === 'prayer' ? 'Prayer' : 'Reflection');
+
+      expect(screen.getAllByLabelText('Add a topic')).toHaveLength(1);
+
+      fireEvent.click(addMore()!);
+      await waitFor(() => expect(screen.getByLabelText('Place')).toBeTruthy());
+
+      expect(
+        screen.getAllByLabelText('Add a topic'),
+        'Add more rendered the topic section a second time',
+      ).toHaveLength(1);
+      expect(
+        screen.getAllByRole('heading', { name: 'Topics' }),
+        'Add more rendered a second Topics heading',
+      ).toHaveLength(1);
+    });
+
+    it(`gives every control on a ${kind} an id of its own`, async () => {
+      const { container } = mount(kind);
+      await ready(kind === 'prayer' ? 'Prayer' : 'Reflection');
+      fireEvent.click(addMore()!);
+      await waitFor(() => expect(screen.getByLabelText('Place')).toBeTruthy());
+
+      const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
+      examinedAtLeast(ids.length, 8, `elements with ids on a ${kind}`);
+      const duplicated = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+      expect(duplicated.join(', '), 'two controls are sharing one id').toBe('');
+    });
+  }
+
+  it('does not advertise what is already on the sheet', async () => {
+    const { container } = mount('prayer');
+    await ready('Prayer');
+    fireEvent.click(addMore()!);
+    await waitFor(() => expect(screen.getByLabelText('Place')).toBeTruthy());
+
+    const summary = container.querySelector('details summary')?.textContent ?? '';
+    // The date, the prayer box and the topics are all on the sheet above it.
+    for (const absent of ['Date', 'prayer', 'topics']) {
+      expect(summary, `the panel still offers ${absent}`).not.toContain(absent);
+    }
+    expect(summary, 'the panel stopped saying what it does hold').toContain('Place');
+  });
+});
+
 describe('a field holding words always shows, whatever the kind says', () => {
   it('keeps notes on screen when a sermon becomes a prayer', async () => {
     mount();

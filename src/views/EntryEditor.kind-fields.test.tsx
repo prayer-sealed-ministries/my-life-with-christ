@@ -162,7 +162,12 @@ describe('speaker and series belong to a sermon', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add more' }));
     const summary = prayer.container.querySelector('summary')!.textContent ?? '';
     expect(summary, 'the panel advertises a field it no longer holds').not.toContain('speaker');
-    expect(summary).toContain('place');
+    // Case-insensitively: "Place" leads the list on a prayer, because the
+    // date it used to follow is on the sheet above.
+    expect(summary.toLowerCase()).toContain('place');
+    for (const absent of ['date', 'prayer', 'topics']) {
+      expect(summary.toLowerCase(), `the panel offers ${absent}, which is on the sheet`).not.toContain(absent);
+    }
   });
 });
 

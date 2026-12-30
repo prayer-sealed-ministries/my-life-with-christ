@@ -3049,16 +3049,22 @@ export default function EntryEditor({
         >
           <summary className="min-h-11 cursor-pointer py-2 text-ink">
             <span className="font-medium">Details</span>
-            {/* The summary lists what is actually inside. On a sermon the topic
-                has moved up to the top of the screen, and a disclosure still
-                advertising it sends a reader in to look for something that is
-                not there — which is worse than not listing it at all. */}
+            {/* The summary lists what is actually inside, and the list is
+                built from the same conditions that decide what is rendered.
+                A disclosure advertising something that is not in it sends a
+                reader in to look for it — which is worse than not listing it
+                at all.
+
+                On a prayer it was doing exactly that, for three things at
+                once: the date, the prayer box and the topics are all on the
+                sheet above, and the summary offered them again. */}
             <span className="ml-2 text-xs text-ink-muted">
-              {['Date', 'place']
+              {(simpleKind ? ['Place'] : ['Date', 'place'])
                 .concat(showSpeaker ? ['speaker'] : [])
                 .concat(showSeries ? ['series'] : [])
-                .concat(['tags', 'links', 'prayer'])
-                .concat(filingFirst ? [] : ['topics'])
+                .concat(['tags', 'links'])
+                .concat(simpleKind ? [] : ['prayer'])
+                .concat(filingFirst || simpleKind ? [] : ['topics'])
                 .join(', ')}
             </span>
           </summary>
@@ -3237,10 +3243,19 @@ export default function EntryEditor({
               </section>
             )}
 
-            {/* On a sermon note the topic is up at the top with the passage;
-                everywhere else it stays folded away here, as the genuinely
-                optional half. */}
-            {filingFirst ? null : topicSection}
+            {/* On a sermon note the topic is up at the top with the passage,
+                and on a prayer or a reflection it is on the sheet — the
+                owner's rule of 2026-12-30 puts it in front of all three.
+                Everywhere else it stays folded away here, as the genuinely
+                optional half.
+
+                `simpleKind` is not decoration. Without it this rendered the
+                SAME element a second time: pressing "Add more" on a prayer
+                gave two Topics headings, two "Add a topic" selects and two
+                controls carrying one id, so the label pointed at whichever
+                the browser found first and a screen reader was offered the
+                same control twice. */}
+            {filingFirst || simpleKind ? null : topicSection}
           </div>
         </details>)}
 
