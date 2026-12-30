@@ -91,7 +91,10 @@ this policy no longer governs it — theirs does.
 
 ## Children
 
-This app is meant for adults, aged 18 and over.
+My Life With Christ is a general-audience journal. It has no accounts, no
+messaging and no contact with other people. It is not directed at children
+under 13, and we do not knowingly collect personal information from them. A
+parent or guardian should help a child decide what to write and share.
 
 ## Your rights, and your control
 

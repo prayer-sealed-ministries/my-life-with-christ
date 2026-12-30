@@ -32,7 +32,7 @@ The probe was removed and the clean build reinstalled and confirmed running.
 
 | Claim in the policy | Where it is enforced or verified |
 | --- | --- |
-| No network | No `server` block in `capacitor.config`, enforced by `scripts/__tests__/native-policy.test.mjs`; the packaged Android artefact declares three permissions and `INTERNET` is not among them (`npm run verify:apk`); `tests/e2e/scan-notes.spec.ts` asserts nothing in the served bundle reaches a recognition service |
+| No network | No `server` block in `capacitor.config`, enforced by `scripts/__tests__/native-policy.test.mjs`; the Android manifest strips `INTERNET`, `ACCESS_NETWORK_STATE`, `BIND_JOB_SERVICE` and `DUMP` with `tools:node="remove"`, so libraries cannot reinstate them, and `npm run verify:apk` asserts the packaged permission set; `tests/e2e/scan-notes.spec.ts` asserts nothing in the served bundle reaches a recognition service |
 | No analytics, ads or third-party SDK | `docs/RELEASE-STATUS.md`: no GMS, Firebase, analytics or ads SDK in the tree |
 | Website makes no third-party requests | `dist/index.html` content policy is `connect-src 'none'` with `default-src 'self'`; no external origin appears in its HTML, JavaScript or CSS (`tests/wording.test.mjs`) |
 | App storage is private to the app | `src/storage/` — SQLite on native, Dexie/IndexedDB on web; `src/platform/storage.ts` fails closed rather than falling back |
@@ -46,7 +46,7 @@ The probe was removed and the clean build reinstalled and confirmed running.
 | Reflections and prayers are never shared implicitly | `ShareScope` defaults both to `false`; `tests/e2e/share-entry.spec.ts` — "notes and reflection go, the prayer stays behind" |
 | Export is readable without the app | `src/export/archive.ts` — `notes/*.md`, `README.txt`, `MANIFEST.txt`, `data/schema.json` |
 | Password-protected files | `src/export/protected-transfer.ts` — PBKDF2-SHA256, 600,000 iterations, AES-256-GCM, through the platform's own cryptography; decrypt only |
-| 18+ | `docs/RELEASE-STATUS.md` and the app's existing policy copy |
+| General audience, not directed at under-13s | The owner's decision, 2026-12-30. `docs/PRIVACY-POLICY.md` already said "intended for a general audience"; the app's own screens make no age claim; the web companion makes none |
 
 ## Deliberately not claimed
 
@@ -57,6 +57,19 @@ The probe was removed and the clean build reinstalled and confirmed running.
   screen lock.** No protection class was read on an Android device.
 - **Any guarantee about the website's storage surviving.** Browsers evict
   storage under their own rules.
+
+## On-device recognition and Google
+
+Android recognition uses ML Kit's **bundled** Latin model
+(`com.google.mlkit:text-recognition:16.0.1`), which runs on the device. It
+cannot report to Google regardless, because the app has no `INTERNET`
+permission: the manifest removes it during the merge, so a library that wants
+the network does not get it and the operating system refuses the socket.
+
+`docs/RELEASE-STATUS.md` records the removal and its evidence, and carries one
+open caveat worth repeating: the removal was verified on an API 35 emulator and
+**not** on the physical Android phone, which still ran an older build that
+declared `INTERNET`. That re-verification is still owed.
 
 ## Still the owner's to answer
 
