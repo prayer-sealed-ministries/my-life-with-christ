@@ -25,6 +25,7 @@ export interface MenuDestination {
  */
 export const PRIMARY: MenuDestination[] = [
   { route: { name: 'home' }, label: 'Home' },
+  { route: { name: 'write' }, label: 'Write' },
   { route: { name: 'browse' }, label: 'Bible' },
   { route: { name: 'topics' }, label: 'Topics' },
   { route: { name: 'timeline' }, label: 'My Journal' },

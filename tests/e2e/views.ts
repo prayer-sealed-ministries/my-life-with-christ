@@ -112,6 +112,9 @@ export async function resolveViews(page: Page): Promise<ViewTarget[]> {
     // history with moments in it rather than an empty state — the empty one is
     // covered by its own spec, and a page with no cards proves little here.
     { key: 'passage-history', hash: '#/history/Matthew%205' },
+    // The bottom bar's "Write" lands here, so it is a destination every sweep
+    // has to cover: axe, contrast, reflow at 320px, and both themes.
+    { key: 'write', hash: '#/write' },
     { key: 'entry-edit', hash: '#/entry/seed-01' },
     { key: 'entry-new', hash: '#/entry/new' },
     // A second editor, on a kind that is not a sermon. The editor adapts to the

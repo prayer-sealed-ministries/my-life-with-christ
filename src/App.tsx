@@ -26,6 +26,7 @@ const TopicView = lazy(() => import('./views/TopicView'));
 const TimelineView = lazy(() => import('./views/TimelineView'));
 const SearchView = lazy(() => import('./views/SearchView'));
 const EntryEditor = lazy(() => import('./views/EntryEditor'));
+const WriteView = lazy(() => import('./views/WriteView'));
 const DataView = lazy(() => import('./views/DataView'));
 // Its own chunk: the document parsers, and the PDF engine behind them, are
 // downloaded only by someone who actually opens Import.
@@ -60,6 +61,8 @@ function titleFor(route: ReturnType<typeof useRouter>['route']): string {
       return 'Entry';
     case 'newEntry':
       return 'New entry';
+    case 'write':
+      return 'Write';
     case 'data':
       return 'Your journal';
     case 'import':
@@ -141,6 +144,8 @@ function CurrentView() {
           kindParam={route.kind}
         />
       );
+    case 'write':
+      return <WriteView />;
     case 'data':
       return <DataView />;
     case 'import':
