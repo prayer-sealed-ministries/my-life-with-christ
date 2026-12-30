@@ -42,7 +42,17 @@ import {
 } from '../scan/session';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { CONTROL_COMPACT, FOCUS } from '../components/styles';
-import { Button, EmptyState, Field, FieldRow, LiveRegion, Select, Spinner, TextArea } from '../components/ui';
+import {
+  ActionRow,
+  Button,
+  EmptyState,
+  Field,
+  FieldRow,
+  LiveRegion,
+  Select,
+  Spinner,
+  TextArea,
+} from '../components/ui';
 import { useNotice } from '../app/notice-context';
 import { shouldRestoreFocus } from '../lib/focus-restore';
 import { resolveFocusIntent } from '../lib/focus-intent';
@@ -1965,6 +1975,469 @@ export default function EntryEditor({
     </option>
   ));
 
+  /*
+    Two sections that move, so they are written once and placed twice.
+
+    On a sermon note the passage and the topic belong at the top, right under
+    the two ways in: somebody writing in a pew names the passage the preacher
+    gave out before they type a word, and a passage found after the fact is a
+    passage usually not recorded at all. On every other kind the arrangement is
+    unchanged — the passage sits under the writing, the topic stays folded into
+    Details — because a prayer does not start from a reference.
+
+    Placed, never duplicated. Rendering both copies and hiding one with CSS
+    would put two "Add a passage" fields in the accessibility tree and leave a
+    keyboard walking through a section nobody can see.
+  */
+  const sermonLayout = form.kind === 'sermon';
+
+  /*
+    The promotion is for the ordinary sermon screen, and not for focus mode.
+
+    Focus mode exists to give the writing surface the space the chrome was
+    using. Putting the passage and the topic above the box takes that space
+    straight back: on a 390px phone it pushed the notes box 284px BELOW the
+    fold, so the one thing focus mode is for was the one thing off screen.
+    Found by `tests/e2e/focus.spec.ts`, which measures it rather than trusting
+    the arrangement.
+
+    Only the placement changes. The two ways in stay a row either way — a
+    reader should not meet a different Import button because they pressed
+    Focus — and the row is one line, the same height the single button was.
+  */
+  const filingFirst = sermonLayout && !focused;
+
+  const passageSection = (
+    <section>
+      <h2 className={SECTION_HEADING}>
+        What this entry is about
+      </h2>
+
+
+          {form.anchors.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-muted">
+              Not attached to anything yet.
+            </p>
+          ) : (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {form.anchors.map((anchor) => {
+                const key = anchorKey(anchor);
+                const label = anchorLabel(anchor, sections);
+                return (
+                  <li
+                    key={key}
+                    // max-w-full and the wrap: an outline title on a 360px
+                    // phone is easily wider than the screen, and a chip
+                    // that refuses to break would scroll the whole page
+                    // sideways.
+                    className="flex max-w-full items-center gap-1 rounded-pill border border-line-strong bg-raised py-1 pl-3 text-sm text-ink"
+                  >
+                    <span className="min-w-0 break-words">{label}</span>
+                    <Button
+                      variant="ghost"
+                      className="min-w-11 shrink-0 rounded-pill px-2"
+                      aria-label={`Remove ${label}`}
+                      onClick={() => {
+                        removeAnchor(key);
+                        // Same as the link rows: this button is about to be
+                        // unmounted, so focus moves to the control that
+                        // follows it rather than falling to <body>.
+                        passageSearchRef.current?.focus();
+                        setMessage(`${label} removed.`);
+                      }}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {/* A pastor preached on the sermon on the mount, or Jesus at the well.
+              Nobody remembers that the second one is John 4, so the passage
+              is found by the name the Bible view shows it under — and by a
+              typed reference, which is the only name it has under a build
+              with no titles. */}
+          <div className="mt-4">
+            <label htmlFor={passagePickerId} className={LABEL_CLASS}>
+              Add a passage
+            </label>
+            <p
+              id={`${passagePickerId}-hint`}
+              className="mt-1 text-xs text-ink-muted"
+            >
+              {hasOutlineTitles
+                ? 'By name or by reference \u2014 \u201csermon on the mount\u201d, or \u201cJohn 4\u201d.'
+                : 'By reference \u2014 \u201cJohn 4\u201d. This version of the site carries no passage titles.'}
+            </p>
+            <input
+              id={passagePickerId}
+              ref={passageSearchRef}
+              type="search"
+              autoComplete="off"
+              aria-describedby={`${passagePickerId}-hint`}
+              value={passageQuery}
+              onChange={(event) => setPassageQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                // This field sits inside the entry form, so Enter would
+                // submit it — saving a half-written note the moment somebody
+                // searched for where to file it. Take the keystroke and put
+                // the keyboard on the first result instead.
+                event.preventDefault();
+                passageResultsRef.current?.querySelector('button')?.focus();
+              }}
+              className={CONTROL_CLASS}
+            />
+            {/* Announced as it changes, so the count is not something only a
+                sighted reader gets. Empty until there is a query to report on. */}
+            <p aria-live="polite" className="mt-2 text-sm text-ink-soft">
+              {passageStatusText(passageResults)}
+            </p>
+            {passageResults.matches.length ? (
+              <ul ref={passageResultsRef} className="mt-1 space-y-2">
+                {passageResults.matches.map((match) => {
+                  const named = match.title
+                    ? `${match.reference} \u2014 ${match.title}`
+                    : match.reference;
+                  return (
+                    <li key={match.key}>
+                      <button
+                        type="button"
+                        aria-label={`Add ${named}`}
+                        className={RESULT_CLASS}
+                        onClick={() => addPassage(match)}
+                      >
+                        {/* The title leads because it is what was
+                            remembered; the reference is always under it
+                            because it is what actually gets stored. */}
+                        <span className="block break-words font-medium">
+                          {match.title || match.reference}
+                        </span>
+                        {match.title ? (
+                          <span className="mt-0.5 block text-xs text-ink-muted">
+                            {match.reference}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+
+          {/* The other way in: browse to it. Searching only helps somebody who
+              remembers a name, and half the time the memory is "it was
+              somewhere in Acts". Book first, then that book's sections in
+              the order they occur — the same list, in the same words, that
+              the Bible view shows. */}
+          {/* A fieldset, not a heading: this is a group of related controls,
+              which is what a legend is for. An <h3> here would also be the
+              only level-3 heading in the view, under an <h2> that is itself
+              inside a collapsed <details> — a heading outline that changes
+              shape depending on whether a disclosure happens to be open. */}
+          <fieldset className="mt-6">
+            <legend className="text-sm font-medium text-ink-soft">
+              Or find it by book
+            </legend>
+
+            {/* Two radios rather than a segmented control or a pair of
+                tabs. The choice has to be announced as a choice, the
+                selected one must not be told apart by colour alone, and a
+                native radio gives arrow-key movement and a real checked
+                state for free — all of which a styled div would have to
+                reimplement and would get subtly wrong on a screen reader.
+                The label text is the whole target, so it is comfortably
+                past 44px without a minimum height anywhere. */}
+            <div role="radiogroup" aria-label="What to add" className="mt-2 flex flex-wrap gap-4">
+              {([
+                ['passage', 'A passage'],
+                ['verse', 'A verse'],
+              ] as const).map(([value, label]) => (
+                <label
+                  key={value}
+                  htmlFor={`${browseModeName}-${value}`}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink"
+                >
+                  <input
+                    id={`${browseModeName}-${value}`}
+                    type="radio"
+                    name={browseModeName}
+                    value={value}
+                    checked={browseMode === value}
+                    onChange={() => {
+                      setBrowseMode(value);
+                      // Neither half's selection means anything in the
+                      // other, and a stale one would be added by a button
+                      // the reader thinks is describing what they can see.
+                      setBrowseSegmentId('');
+                      resetVerseChoice();
+                    }}
+                    className="size-4 accent-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-end gap-3">
+              <div className="min-w-0 flex-1 basis-40">
+                <label htmlFor={bookPickerId} className={LABEL_CLASS}>
+                  Book
+                </label>
+                <select
+                  id={bookPickerId}
+                  ref={bookPickerRef}
+                  value={browseBook}
+                  onChange={(event) => {
+                    setBrowseBook(event.target.value);
+                    // The old section id belongs to the old book. Left
+                    // standing it would either name nothing or, worse, name
+                    // a real division in a book nobody chose.
+                    setBrowseSegmentId('');
+                    // Same for a chapter and verse: Psalm 119 has 176
+                    // verses and Jude has 25, so a number carried across
+                    // books is how an impossible reference gets saved.
+                    resetVerseChoice();
+                  }}
+                  className={CONTROL_CLASS}
+                >
+                  <option value="">Choose a book…</option>
+                  {TESTAMENTS.map((testament) => (
+                    <optgroup key={testament.key} label={testament.label}>
+                      {canonBooks
+                        .filter((book) => book.testament === testament.key)
+                        .map((book) => (
+                          <option key={book.id} value={book.id}>
+                            {book.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              {browseMode === 'passage' ? (
+                <>
+                  <div className="min-w-0 flex-1 basis-56">
+                    <label htmlFor={sectionPickerId} className={LABEL_CLASS}>
+                      Passage
+                    </label>
+                    <select
+                      id={sectionPickerId}
+                      ref={sectionPickerRef}
+                      value={browseSegmentId}
+                      disabled={!browseBook}
+                      onChange={(event) => setBrowseSegmentId(event.target.value)}
+                      className={CONTROL_CLASS}
+                    >
+                      <option value="">
+                        {browseBook ? 'Choose a passage…' : 'Choose a book first'}
+                      </option>
+                      {browseSegments.map((segment) => {
+                        // An <option> is plain text, so the title and reference
+                        // share one line here rather than stacking as they do on
+                        // a result row.
+                        const title = sections ? sections.segmentTitle(segment) : segment.ref;
+                        const reference = refToString(
+                          segmentRef(segment, browseBook),
+                          BOOK_NAMES[browseBook] ?? browseBook,
+                        );
+                        return (
+                          <option key={segment.id} value={segment.id}>
+                            {title && title !== reference ? `${title} — ${reference}` : reference}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <Button
+                    disabled={!browseSegmentId}
+                    onClick={() => {
+                      const segment = browseSegments.find((row) => row.id === browseSegmentId);
+                      if (!segment) return;
+                      if (!sections) return;
+                      addPassage(toPassageMatch(segment, browseBook, sections.segmentTitle));
+                      // Adding clears the choice, which disables this very
+                      // button, and a disabled element cannot hold focus. The
+                      // book stays chosen: picking two passages from one sermon
+                      // is the common case, not the rare one.
+                      setBrowseSegmentId('');
+                      sectionPickerRef.current?.focus();
+                    }}
+                  >
+                    Add passage
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {/* Three short selects rather than one long list. A book
+                      is at most 150 chapters and a chapter at most 176
+                      verses, and both are numbers a reader already knows —
+                      the native control is the compact layout here, and on
+                      a phone it opens the platform's own picker. */}
+                  <div className="min-w-0 basis-28">
+                    <label htmlFor={chapterPickerId} className={LABEL_CLASS}>
+                      Chapter
+                    </label>
+                    <select
+                      id={chapterPickerId}
+                      value={browseChapter}
+                      disabled={!browseBook}
+                      onChange={(event) => {
+                        setBrowseChapter(event.target.value);
+                        // Verse 40 exists in John 3 and not in John 2.
+                        setBrowseVerse('');
+                        setBrowseVerseEnd('');
+                      }}
+                      className={CONTROL_CLASS}
+                    >
+                      <option value="">{browseBook ? '—' : 'Book first'}</option>
+                      {chapterCounts.map((_, index) => (
+                        <option key={index + 1} value={String(index + 1)}>
+                          {index + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-0 basis-28">
+                    <label htmlFor={versePickerId} className={LABEL_CLASS}>
+                      Verse
+                    </label>
+                    <select
+                      id={versePickerId}
+                      ref={versePickerRef}
+                      value={browseVerse}
+                      disabled={!browseChapter}
+                      onChange={(event) => {
+                        setBrowseVerse(event.target.value);
+                        // The end list begins at the new start, so a stale
+                        // end that now precedes it must go rather than be
+                        // silently reinterpreted.
+                        setBrowseVerseEnd('');
+                      }}
+                      className={CONTROL_CLASS}
+                    >
+                      <option value="">{browseChapter ? '—' : 'Chapter first'}</option>
+                      {verseOptions.map((verse) => (
+                        <option key={verse} value={String(verse)}>
+                          {verse}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-0 basis-32">
+                    <label htmlFor={verseEndPickerId} className={LABEL_CLASS}>
+                      To verse
+                    </label>
+                    <select
+                      id={verseEndPickerId}
+                      value={browseVerseEnd}
+                      disabled={!browseVerse}
+                      onChange={(event) => setBrowseVerseEnd(event.target.value)}
+                      className={CONTROL_CLASS}
+                    >
+                      {/* Optional, and named as what it does rather than
+                          left blank: one verse is the ordinary case. */}
+                      <option value="">
+                        {browseVerse ? 'Just this verse' : 'Verse first'}
+                      </option>
+                      {endVerseOptions.map((verse) => (
+                        <option key={verse} value={String(verse)}>
+                          {verse}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <Button
+                    disabled={!browseVerse}
+                    onClick={() => {
+                      const chapter = Number(browseChapter);
+                      const from = Number(browseVerse);
+                      const to = browseVerseEnd ? Number(browseVerseEnd) : from;
+                      // One ScriptureRef, exactly as a passage produces:
+                      // start and end, equal when it is a single verse.
+                      // Nothing downstream is told which control made it.
+                      addScriptureRef({
+                        book: browseBook,
+                        chapterStart: chapter,
+                        verseStart: from,
+                        chapterEnd: chapter,
+                        verseEnd: to,
+                      });
+                      // The book and chapter stay: a reader adding John
+                      // 3:16 is more likely to want 3:17 next than to move
+                      // to Habakkuk.
+                      setBrowseVerse('');
+                      setBrowseVerseEnd('');
+                      versePickerRef.current?.focus();
+                    }}
+                  >
+                    Add verse
+                  </Button>
+                </>
+              )}
+            </div>
+          </fieldset>
+    </section>
+  );
+
+  const topicSection = (
+    <section>
+      <h2 className={SECTION_HEADING}>
+        Topics
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Life themes, rather than a place in the text. What is attached shows above, with
+        the passages.
+      </p>
+
+      <div className="mt-6 flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <label htmlFor={topicPickerId} className={LABEL_CLASS}>
+            Add a topic
+          </label>
+          <select
+            id={topicPickerId}
+            ref={topicPickerRef}
+            value={topicChoice}
+            onChange={(event) => setTopicChoice(event.target.value)}
+            className={CONTROL_CLASS}
+          >
+            <option value="">Choose a topic…</option>
+            {topics.map((topic) => (
+              <option key={topic.id} value={topic.id}>
+                {topic.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button
+          disabled={!topicChoice}
+          onClick={() => {
+            if (!topicChoice) return;
+            addAnchor({ kind: 'topic', topicId: topicChoice });
+            const added = anchorLabel({ kind: 'topic', topicId: topicChoice }, sections);
+            setTopicChoice('');
+            // Clearing the choice disables this very button, and a
+            // disabled element cannot hold focus — so hand it back to
+            // the picker rather than letting it fall to <body>.
+            topicPickerRef.current?.focus();
+            setMessage(`${added} added.`);
+          }}
+        >
+          Add topic
+        </Button>
+      </div>
+    </section>
+  );
+
   return (
     <>
       {/* The heading stays in focus mode and stops being seen.
@@ -2222,37 +2695,72 @@ export default function EntryEditor({
               );
             }}
           />
-        ) : !form.sourceMaterial ? (
+        ) : sermonLayout ? (
           /*
-            Prominent for a sermon, quiet everywhere else.
+            The two ways in, together and the same width.
 
-            A sermon is the entry kind somebody arrives at holding a handout, so
-            the way in is a real button with a line saying what it takes. A
-            prayer is not: offering "Import church notes" above an empty prayer
-            is the app guessing wrong about what somebody came to do, in the
-            largest control on the screen.
+            A sermon is the entry kind somebody arrives at holding something —
+            a handout from the church, or a page they wrote themselves. Those
+            are alternatives, so they are offered as a pair and neither is
+            given more room than the other; the layout should not answer a
+            question the reader has not been asked yet.
 
-            It is not taken away, though. The unusual case is real, and a person
-            who does have a file for a reading or a reflection should not have to
-            change the kind of their entry to reach it. It becomes one quiet
-            line, neutrally worded, because on those kinds the material may have
-            nothing to do with a church.
+            Whichever is unavailable simply is not here, and the one that
+            remains fills the row: a phone with no camera gets a full-width
+            Import rather than a button beside a gap, and an entry that already
+            carries provided notes gets a full-width Scan.
+
+            Gone entirely while a page is being reviewed. The review takes the
+            full width, and a "Scan notes" button sitting above an open review
+            invites a second photograph — which `src/scan/pending.ts` is
+            explicit about: two pages waiting to be claimed is how one ends up
+            in the wrong entry.
           */
-          form.kind === 'sermon' ? (
+          !scanning && (!form.sourceMaterial || scanner.supported) ? (
             <div>
-              <Button onClick={() => setImportingNotes(true)}>Import church notes</Button>
-              <p className="measure mt-1 text-xs text-ink-muted">
-                A file your church handed out. It is kept separately from your own writing.
+              <ActionRow>
+                {!form.sourceMaterial ? (
+                  <Button className="w-full" onClick={() => setImportingNotes(true)}>
+                    Import church notes
+                  </Button>
+                ) : null}
+                {scanner.supported ? (
+                  <Button className="w-full" onClick={() => setScanning(true)}>
+                    Scan notes
+                  </Button>
+                ) : null}
+              </ActionRow>
+              <p className="measure mt-2 text-xs text-ink-muted">
+                {!form.sourceMaterial && scanner.supported
+                  ? 'A file your church handed out, or a photo of a page. You choose where the text lands.'
+                  : !form.sourceMaterial
+                    ? 'A file your church handed out. It is kept separately from your own writing.'
+                    : 'A photo of a page. The text is read on this device, and you choose where it lands.'}
               </p>
             </div>
-          ) : (
-            <div>
-              <Button variant="ghost" size="compact" onClick={() => setImportingNotes(true)}>
-                Import notes&hellip;
-              </Button>
-            </div>
-          )
+          ) : null
+        ) : !form.sourceMaterial ? (
+          /*
+            Quiet on every other kind. Offering "Import church notes" above an
+            empty prayer is the app guessing wrong about what somebody came to
+            do, in the largest control on the screen — but the unusual case is
+            real, and a person who does have a file for a reflection should not
+            have to change the kind of their entry to reach it. One quiet line,
+            neutrally worded, because on those kinds the material may have
+            nothing to do with a church.
+          */
+          <div>
+            <Button variant="ghost" size="compact" onClick={() => setImportingNotes(true)}>
+              Import notes&hellip;
+            </Button>
+          </div>
         ) : null}
+
+        {/* Then the passage, then the topic — the sermon order, stated by the
+            DOM rather than by CSS, so a keyboard and a screen reader meet them
+            in the order they are seen. */}
+        {filingFirst ? passageSection : null}
+        {filingFirst ? topicSection : null}
 
         {form.sourceMaterial ? (
           <h2 className={SECTION_HEADING}>Your own writing</h2>
@@ -2267,8 +2775,11 @@ export default function EntryEditor({
           One action, in one place: next to the writing a scan would join.
           Repeating it under every field would be noise, and it belongs here
           because this is where paper notes are being copied in.
+
+          A sermon note offers it at the top instead, paired with Import, so it
+          must not appear twice.
         */}
-        {scanner.supported && !scanning ? (
+        {scanner.supported && !scanning && !sermonLayout ? (
           <div>
             <Button variant="secondary" onClick={() => setScanning(true)}>
               Scan notes
@@ -2314,388 +2825,11 @@ export default function EntryEditor({
           />
         </div>
 
-        {/* Promoted out of the Details panel deliberately. For a sermon note the
-            passage is not an optional extra — it is most of what the note is
-            about, and behind a collapsed disclosure it was never found. Topics
-            stay folded away; they are the genuinely optional half. */}
-        <section>
-          <h2 className={SECTION_HEADING}>
-            What this entry is about
-          </h2>
-
-
-              {form.anchors.length === 0 ? (
-                <p className="mt-2 text-sm text-ink-muted">
-                  Not attached to anything yet.
-                </p>
-              ) : (
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {form.anchors.map((anchor) => {
-                    const key = anchorKey(anchor);
-                    const label = anchorLabel(anchor, sections);
-                    return (
-                      <li
-                        key={key}
-                        // max-w-full and the wrap: an outline title on a 360px
-                        // phone is easily wider than the screen, and a chip
-                        // that refuses to break would scroll the whole page
-                        // sideways.
-                        className="flex max-w-full items-center gap-1 rounded-pill border border-line-strong bg-raised py-1 pl-3 text-sm text-ink"
-                      >
-                        <span className="min-w-0 break-words">{label}</span>
-                        <Button
-                          variant="ghost"
-                          className="min-w-11 shrink-0 rounded-pill px-2"
-                          aria-label={`Remove ${label}`}
-                          onClick={() => {
-                            removeAnchor(key);
-                            // Same as the link rows: this button is about to be
-                            // unmounted, so focus moves to the control that
-                            // follows it rather than falling to <body>.
-                            passageSearchRef.current?.focus();
-                            setMessage(`${label} removed.`);
-                          }}
-                        >
-                          <span aria-hidden="true">✕</span>
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {/* A pastor preached on the sermon on the mount, or Jesus at the well.
-                  Nobody remembers that the second one is John 4, so the passage
-                  is found by the name the Bible view shows it under — and by a
-                  typed reference, which is the only name it has under a build
-                  with no titles. */}
-              <div className="mt-4">
-                <label htmlFor={passagePickerId} className={LABEL_CLASS}>
-                  Add a passage
-                </label>
-                <p
-                  id={`${passagePickerId}-hint`}
-                  className="mt-1 text-xs text-ink-muted"
-                >
-                  {hasOutlineTitles
-                    ? 'By name or by reference \u2014 \u201csermon on the mount\u201d, or \u201cJohn 4\u201d.'
-                    : 'By reference \u2014 \u201cJohn 4\u201d. This version of the site carries no passage titles.'}
-                </p>
-                <input
-                  id={passagePickerId}
-                  ref={passageSearchRef}
-                  type="search"
-                  autoComplete="off"
-                  aria-describedby={`${passagePickerId}-hint`}
-                  value={passageQuery}
-                  onChange={(event) => setPassageQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
-                    // This field sits inside the entry form, so Enter would
-                    // submit it — saving a half-written note the moment somebody
-                    // searched for where to file it. Take the keystroke and put
-                    // the keyboard on the first result instead.
-                    event.preventDefault();
-                    passageResultsRef.current?.querySelector('button')?.focus();
-                  }}
-                  className={CONTROL_CLASS}
-                />
-                {/* Announced as it changes, so the count is not something only a
-                    sighted reader gets. Empty until there is a query to report on. */}
-                <p aria-live="polite" className="mt-2 text-sm text-ink-soft">
-                  {passageStatusText(passageResults)}
-                </p>
-                {passageResults.matches.length ? (
-                  <ul ref={passageResultsRef} className="mt-1 space-y-2">
-                    {passageResults.matches.map((match) => {
-                      const named = match.title
-                        ? `${match.reference} \u2014 ${match.title}`
-                        : match.reference;
-                      return (
-                        <li key={match.key}>
-                          <button
-                            type="button"
-                            aria-label={`Add ${named}`}
-                            className={RESULT_CLASS}
-                            onClick={() => addPassage(match)}
-                          >
-                            {/* The title leads because it is what was
-                                remembered; the reference is always under it
-                                because it is what actually gets stored. */}
-                            <span className="block break-words font-medium">
-                              {match.title || match.reference}
-                            </span>
-                            {match.title ? (
-                              <span className="mt-0.5 block text-xs text-ink-muted">
-                                {match.reference}
-                              </span>
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-              </div>
-
-              {/* The other way in: browse to it. Searching only helps somebody who
-                  remembers a name, and half the time the memory is "it was
-                  somewhere in Acts". Book first, then that book's sections in
-                  the order they occur — the same list, in the same words, that
-                  the Bible view shows. */}
-              {/* A fieldset, not a heading: this is a group of related controls,
-                  which is what a legend is for. An <h3> here would also be the
-                  only level-3 heading in the view, under an <h2> that is itself
-                  inside a collapsed <details> — a heading outline that changes
-                  shape depending on whether a disclosure happens to be open. */}
-              <fieldset className="mt-6">
-                <legend className="text-sm font-medium text-ink-soft">
-                  Or find it by book
-                </legend>
-
-                {/* Two radios rather than a segmented control or a pair of
-                    tabs. The choice has to be announced as a choice, the
-                    selected one must not be told apart by colour alone, and a
-                    native radio gives arrow-key movement and a real checked
-                    state for free — all of which a styled div would have to
-                    reimplement and would get subtly wrong on a screen reader.
-                    The label text is the whole target, so it is comfortably
-                    past 44px without a minimum height anywhere. */}
-                <div role="radiogroup" aria-label="What to add" className="mt-2 flex flex-wrap gap-4">
-                  {([
-                    ['passage', 'A passage'],
-                    ['verse', 'A verse'],
-                  ] as const).map(([value, label]) => (
-                    <label
-                      key={value}
-                      htmlFor={`${browseModeName}-${value}`}
-                      className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink"
-                    >
-                      <input
-                        id={`${browseModeName}-${value}`}
-                        type="radio"
-                        name={browseModeName}
-                        value={value}
-                        checked={browseMode === value}
-                        onChange={() => {
-                          setBrowseMode(value);
-                          // Neither half's selection means anything in the
-                          // other, and a stale one would be added by a button
-                          // the reader thinks is describing what they can see.
-                          setBrowseSegmentId('');
-                          resetVerseChoice();
-                        }}
-                        className="size-4 accent-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-end gap-3">
-                  <div className="min-w-0 flex-1 basis-40">
-                    <label htmlFor={bookPickerId} className={LABEL_CLASS}>
-                      Book
-                    </label>
-                    <select
-                      id={bookPickerId}
-                      ref={bookPickerRef}
-                      value={browseBook}
-                      onChange={(event) => {
-                        setBrowseBook(event.target.value);
-                        // The old section id belongs to the old book. Left
-                        // standing it would either name nothing or, worse, name
-                        // a real division in a book nobody chose.
-                        setBrowseSegmentId('');
-                        // Same for a chapter and verse: Psalm 119 has 176
-                        // verses and Jude has 25, so a number carried across
-                        // books is how an impossible reference gets saved.
-                        resetVerseChoice();
-                      }}
-                      className={CONTROL_CLASS}
-                    >
-                      <option value="">Choose a book…</option>
-                      {TESTAMENTS.map((testament) => (
-                        <optgroup key={testament.key} label={testament.label}>
-                          {canonBooks
-                            .filter((book) => book.testament === testament.key)
-                            .map((book) => (
-                              <option key={book.id} value={book.id}>
-                                {book.name}
-                              </option>
-                            ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-
-                  {browseMode === 'passage' ? (
-                    <>
-                      <div className="min-w-0 flex-1 basis-56">
-                        <label htmlFor={sectionPickerId} className={LABEL_CLASS}>
-                          Passage
-                        </label>
-                        <select
-                          id={sectionPickerId}
-                          ref={sectionPickerRef}
-                          value={browseSegmentId}
-                          disabled={!browseBook}
-                          onChange={(event) => setBrowseSegmentId(event.target.value)}
-                          className={CONTROL_CLASS}
-                        >
-                          <option value="">
-                            {browseBook ? 'Choose a passage…' : 'Choose a book first'}
-                          </option>
-                          {browseSegments.map((segment) => {
-                            // An <option> is plain text, so the title and reference
-                            // share one line here rather than stacking as they do on
-                            // a result row.
-                            const title = sections ? sections.segmentTitle(segment) : segment.ref;
-                            const reference = refToString(
-                              segmentRef(segment, browseBook),
-                              BOOK_NAMES[browseBook] ?? browseBook,
-                            );
-                            return (
-                              <option key={segment.id} value={segment.id}>
-                                {title && title !== reference ? `${title} — ${reference}` : reference}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-
-                      <Button
-                        disabled={!browseSegmentId}
-                        onClick={() => {
-                          const segment = browseSegments.find((row) => row.id === browseSegmentId);
-                          if (!segment) return;
-                          if (!sections) return;
-                          addPassage(toPassageMatch(segment, browseBook, sections.segmentTitle));
-                          // Adding clears the choice, which disables this very
-                          // button, and a disabled element cannot hold focus. The
-                          // book stays chosen: picking two passages from one sermon
-                          // is the common case, not the rare one.
-                          setBrowseSegmentId('');
-                          sectionPickerRef.current?.focus();
-                        }}
-                      >
-                        Add passage
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {/* Three short selects rather than one long list. A book
-                          is at most 150 chapters and a chapter at most 176
-                          verses, and both are numbers a reader already knows —
-                          the native control is the compact layout here, and on
-                          a phone it opens the platform's own picker. */}
-                      <div className="min-w-0 basis-28">
-                        <label htmlFor={chapterPickerId} className={LABEL_CLASS}>
-                          Chapter
-                        </label>
-                        <select
-                          id={chapterPickerId}
-                          value={browseChapter}
-                          disabled={!browseBook}
-                          onChange={(event) => {
-                            setBrowseChapter(event.target.value);
-                            // Verse 40 exists in John 3 and not in John 2.
-                            setBrowseVerse('');
-                            setBrowseVerseEnd('');
-                          }}
-                          className={CONTROL_CLASS}
-                        >
-                          <option value="">{browseBook ? '—' : 'Book first'}</option>
-                          {chapterCounts.map((_, index) => (
-                            <option key={index + 1} value={String(index + 1)}>
-                              {index + 1}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="min-w-0 basis-28">
-                        <label htmlFor={versePickerId} className={LABEL_CLASS}>
-                          Verse
-                        </label>
-                        <select
-                          id={versePickerId}
-                          ref={versePickerRef}
-                          value={browseVerse}
-                          disabled={!browseChapter}
-                          onChange={(event) => {
-                            setBrowseVerse(event.target.value);
-                            // The end list begins at the new start, so a stale
-                            // end that now precedes it must go rather than be
-                            // silently reinterpreted.
-                            setBrowseVerseEnd('');
-                          }}
-                          className={CONTROL_CLASS}
-                        >
-                          <option value="">{browseChapter ? '—' : 'Chapter first'}</option>
-                          {verseOptions.map((verse) => (
-                            <option key={verse} value={String(verse)}>
-                              {verse}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="min-w-0 basis-32">
-                        <label htmlFor={verseEndPickerId} className={LABEL_CLASS}>
-                          To verse
-                        </label>
-                        <select
-                          id={verseEndPickerId}
-                          value={browseVerseEnd}
-                          disabled={!browseVerse}
-                          onChange={(event) => setBrowseVerseEnd(event.target.value)}
-                          className={CONTROL_CLASS}
-                        >
-                          {/* Optional, and named as what it does rather than
-                              left blank: one verse is the ordinary case. */}
-                          <option value="">
-                            {browseVerse ? 'Just this verse' : 'Verse first'}
-                          </option>
-                          {endVerseOptions.map((verse) => (
-                            <option key={verse} value={String(verse)}>
-                              {verse}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <Button
-                        disabled={!browseVerse}
-                        onClick={() => {
-                          const chapter = Number(browseChapter);
-                          const from = Number(browseVerse);
-                          const to = browseVerseEnd ? Number(browseVerseEnd) : from;
-                          // One ScriptureRef, exactly as a passage produces:
-                          // start and end, equal when it is a single verse.
-                          // Nothing downstream is told which control made it.
-                          addScriptureRef({
-                            book: browseBook,
-                            chapterStart: chapter,
-                            verseStart: from,
-                            chapterEnd: chapter,
-                            verseEnd: to,
-                          });
-                          // The book and chapter stay: a reader adding John
-                          // 3:16 is more likely to want 3:17 next than to move
-                          // to Habakkuk.
-                          setBrowseVerse('');
-                          setBrowseVerseEnd('');
-                          versePickerRef.current?.focus();
-                        }}
-                      >
-                        Add verse
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </fieldset>
-        </section>
+        {/* Promoted out of the Details panel deliberately. The passage is not
+            an optional extra — it is most of what the note is about, and behind
+            a collapsed disclosure it was never found. On a sermon note it has
+            moved further still, up to the top beside the two ways in. */}
+        {filingFirst ? null : passageSection}
 
         <details
           open={detailsOpen}
@@ -2704,8 +2838,13 @@ export default function EntryEditor({
         >
           <summary className="min-h-11 cursor-pointer py-2 text-ink">
             <span className="font-medium">Details</span>
+            {/* The summary lists what is actually inside. On a sermon the topic
+                has moved up to the top of the screen, and a disclosure still
+                advertising it sends a reader in to look for something that is
+                not there — which is worse than not listing it at all. */}
             <span className="ml-2 text-xs text-ink-muted">
-              Date, place, speaker, series, tags, links, prayer, topics
+              Date, place, speaker, series, tags, links, prayer
+              {filingFirst ? '' : ', topics'}
             </span>
           </summary>
 
@@ -2905,53 +3044,10 @@ export default function EntryEditor({
               </div>
             </section>
 
-            <section>
-              <h2 className={SECTION_HEADING}>
-                Topics
-              </h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                Life themes, rather than a place in the text. What is attached shows above, with
-                the passages.
-              </p>
-
-              <div className="mt-6 flex flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-1">
-                  <label htmlFor={topicPickerId} className={LABEL_CLASS}>
-                    Add a topic
-                  </label>
-                  <select
-                    id={topicPickerId}
-                    ref={topicPickerRef}
-                    value={topicChoice}
-                    onChange={(event) => setTopicChoice(event.target.value)}
-                    className={CONTROL_CLASS}
-                  >
-                    <option value="">Choose a topic…</option>
-                    {topics.map((topic) => (
-                      <option key={topic.id} value={topic.id}>
-                        {topic.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button
-                  disabled={!topicChoice}
-                  onClick={() => {
-                    if (!topicChoice) return;
-                    addAnchor({ kind: 'topic', topicId: topicChoice });
-                    const added = anchorLabel({ kind: 'topic', topicId: topicChoice }, sections);
-                    setTopicChoice('');
-                    // Clearing the choice disables this very button, and a
-                    // disabled element cannot hold focus — so hand it back to
-                    // the picker rather than letting it fall to <body>.
-                    topicPickerRef.current?.focus();
-                    setMessage(`${added} added.`);
-                  }}
-                >
-                  Add topic
-                </Button>
-              </div>
-            </section>
+            {/* On a sermon note the topic is up at the top with the passage;
+                everywhere else it stays folded away here, as the genuinely
+                optional half. */}
+            {filingFirst ? null : topicSection}
           </div>
         </details>
 

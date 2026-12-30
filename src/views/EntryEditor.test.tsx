@@ -505,9 +505,36 @@ describe('EntryEditor — the passage controls are not hidden', () => {
     await notesBox();
     const details = container.querySelector('details')!;
 
-    // Topics, tags, links and the rest are still optional extras.
-    expect(details.contains(screen.getByLabelText('Add a topic'))).toBe(true);
+    // Tags, links and the rest are still optional extras.
     expect(details.contains(screen.getByLabelText('Tags'))).toBe(true);
+  });
+
+  /*
+    The topic moved, and only on a sermon note.
+
+    A sermon is the one kind where the topic is part of filing the entry as it
+    is written — the passage was given out and the theme with it. A prayer is
+    not, so there the topic stays where it was, folded away with the tags.
+
+    Asserted in both directions on purpose. A test that only checked the sermon
+    would pass just as well if the topic had been promoted on every kind, which
+    is the change the owner did not ask for.
+  */
+  it('puts the topic beside the passage on a sermon, and leaves it folded elsewhere', async () => {
+    const sermon = setup(<EntryEditor />);
+    await notesBox();
+    expect(
+      sermon.container.querySelector('details')!.contains(screen.getByLabelText('Add a topic')),
+      'a sermon note still hides the topic inside Details',
+    ).toBe(false);
+    cleanup();
+
+    const reflection = setup(<EntryEditor kindParam="reflection" />);
+    await notesBox();
+    expect(
+      reflection.container.querySelector('details')!.contains(screen.getByLabelText('Add a topic')),
+      'a reflection moved its topic out of Details, which was not asked for',
+    ).toBe(true);
   });
 });
 

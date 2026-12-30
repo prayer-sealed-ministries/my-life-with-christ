@@ -75,3 +75,46 @@ export function cardClasses({
     : `border-line bg-surface${interactive ? ' hover:bg-raised' : ''}`;
   return `rounded-card border ${tone}${interactive ? ` transition-colors ${FOCUS}` : ''}`;
 }
+
+/**
+ * Equal-width actions in a row, stacking when the words stop fitting.
+ *
+ * `auto-fit` with a `minmax` floor, deliberately instead of a breakpoint. A
+ * breakpoint asks how wide the SCREEN is, which is the wrong question: the row
+ * must stack for a reader at 200% text on a laptop exactly as it does on a
+ * narrow phone.
+ *
+ * The floor is in `ch`, and that unit is the whole point. `auto-fit` decides
+ * how many columns to make from the FLOOR, never from the text — so a floor
+ * smaller than the longest label does not stack the row, it squeezes the label
+ * onto two lines. The floor therefore has to be at least as wide as the words,
+ * in whatever font is actually rendering them, and `ch` is the only unit that
+ * tracks that. A `rem` floor was tried first: 10rem was measured in a browser
+ * on macOS and was correct there, and CI on Linux — with a wider fallback font
+ * — wrapped both labels. The length was right about one machine and wrong
+ * about the rule.
+ *
+ * 17ch is the measured requirement: the longest label in this row, "Import
+ * church notes", needs 16.64ch of the row's own font. `tests/e2e/sermon-layout
+ * .spec.ts` re-measures it at four widths and at 200% text, and fails if a
+ * label ever wraps — which is what caught the rem floor.
+ *
+ * A consequence worth knowing rather than hiding: at 390px the row is 350px,
+ * two columns would be 169px each, and "Import church notes" needs 168px. It
+ * does not fit with any room to breathe, so a phone stacks them. Shortening
+ * that label is the only thing that would put them side by side there, and
+ * that is a wording decision, not a layout one.
+ *
+ * `1fr` columns, so the actions are the same width whatever they are called,
+ * and `auto-fit` rather than `auto-fill`, so a single action fills the row
+ * instead of sitting beside an empty column.
+ *
+ * `min(17ch, 100%)` rather than a bare `17ch`, and this is not a detail. A
+ * minmax floor is a floor: when the container is narrower than it, the column
+ * keeps the floor and overflows. At 200% text the floor is wider than a
+ * phone's content column, and the row pushed itself off the side of the
+ * screen — a 1.4.10 reflow failure, reported identically by `reflow.spec.ts`.
+ * Capping the floor at the container's own width keeps one column that fits.
+ */
+export const ACTION_ROW =
+  'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(17ch,100%),1fr))]';
