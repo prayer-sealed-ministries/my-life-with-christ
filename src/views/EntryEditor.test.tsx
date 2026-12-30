@@ -773,7 +773,7 @@ describe('EntryEditor — details', () => {
     await notesBox();
 
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'For the children.' } });
-    fireEvent.click(screen.getByLabelText('Include in the book for my descendants'));
+    fireEvent.click(screen.getByLabelText('Set this entry aside for those who come after me'));
     fireEvent.click(save());
     expect((await savedEntry(storage)).forDescendants).toBe(true);
   });
