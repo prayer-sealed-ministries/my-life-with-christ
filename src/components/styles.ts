@@ -75,3 +75,31 @@ export function cardClasses({
     : `border-line bg-surface${interactive ? ' hover:bg-raised' : ''}`;
   return `rounded-card border ${tone}${interactive ? ` transition-colors ${FOCUS}` : ''}`;
 }
+
+/**
+ * Equal-width actions in a row, stacking when the words stop fitting.
+ *
+ * `auto-fit` with a `minmax` floor, deliberately instead of a breakpoint. A
+ * breakpoint asks how wide the SCREEN is, which is the wrong question: the row
+ * has to stack for a reader at 200% text on a laptop exactly as it does for a
+ * narrow phone at the default size. The floor is in `rem`, so it grows with the
+ * reader's text and the row stacks when the WORDS stop fitting.
+ *
+ * `1fr` columns, so the actions are the same width whatever they are called,
+ * and `auto-fit` rather than `auto-fill`, so a single action fills the row
+ * instead of sitting beside an empty column.
+ *
+ * 10rem is what the longest label needs at the default size — measured in a
+ * browser by `tests/e2e/sermon-layout.spec.ts`, which fails if it stops being
+ * true, not guessed.
+ *
+ * `min(10rem, 100%)` rather than a bare `10rem`, and this is not a detail. A
+ * minmax floor is a floor: when the container is narrower than it, the column
+ * keeps the floor and overflows. At 200% text the floor is 320px, a phone's
+ * content column is about 310px, and the row pushed 10px of itself off the
+ * side of the screen — a 1.4.10 reflow failure, found by measuring rather than
+ * by reading the rule, and reported identically by `reflow.spec.ts`. Capping
+ * the floor at the container's own width keeps one column that fits.
+ */
+export const ACTION_ROW =
+  'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))]';

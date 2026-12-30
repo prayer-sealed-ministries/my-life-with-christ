@@ -9,6 +9,7 @@
 
 import type {
   ButtonHTMLAttributes,
+  HTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   Ref,
@@ -17,7 +18,7 @@ import type {
 } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 
-import { CONTROL, FOCUS, SURFACE } from './styles';
+import { ACTION_ROW, CONTROL, FOCUS, SURFACE } from './styles';
 
 export function Button({
   variant = 'secondary',
@@ -315,6 +316,26 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
     <div className="rounded-card border border-dashed border-line-strong p-8 text-center">
       <p className="font-medium text-ink-soft">{title}</p>
       {children ? <div className="mt-2 text-sm text-ink-muted">{children}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * Equal-width actions in a row, stacking when the words stop fitting.
+ *
+ * The rule itself is `ACTION_ROW` in `styles.ts`, with the reasoning; this is
+ * the element that wears it. A component rather than the bare class because
+ * two ways into the same entry are a thing with a meaning, and a reader of the
+ * view should see what the row IS rather than a grid template.
+ */
+export function ActionRow({
+  children,
+  className = '',
+  ...rest
+}: { children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>) {
+  return (
+    <div className={`${ACTION_ROW} ${className}`.trim()} {...rest}>
+      {children}
     </div>
   );
 }
