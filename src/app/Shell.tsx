@@ -93,6 +93,16 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
 
   return (
     <div className="min-h-dvh bg-app text-ink">
+      {/*
+        The status-bar strip, filled in for every screen.
+
+        `viewport-fit=cover` lets the page reach the edges of the display, which
+        also means content scrolls UNDER the clock and the battery. A header's
+        own `.safe-top` keeps its content clear only while that header is on
+        screen, and this one scrolls away with the page. See `.safe-top-scrim`
+        in index.css. It is zero-height wherever there is no inset.
+      */}
+      <div className="safe-top-scrim" aria-hidden="true" />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-ink"
