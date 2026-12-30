@@ -18,7 +18,6 @@ import EntryEditor from './EntryEditor';
 import { RouterProvider } from '../app/router';
 import { StorageContextProvider } from '../app/storage';
 import { DexieStorageProvider } from '../storage/db';
-import { DRAFT_DEBOUNCE_MS } from '../lib/drafts';
 import { routeForLaunchAction } from '../app/launch-actions';
 import { href } from '../app/router';
 import type { EntryKind } from '../types';
@@ -64,29 +63,36 @@ function mountCapture(provider: DexieStorageProvider) {
 const notes = () => screen.findByLabelText('Notes');
 
 /**
- * Let the debounced write land, and only then hand the clock back.
+ * Wait for the debounced write, on the real clock.
+ *
+ * These cases used fake timers to skip the 400ms settle window, and that is
+ * what made them unreliable — about one run in fifty, and in the lane whose
+ * whole subject is not losing words.
  *
  * `vi.useRealTimers()` DISCARDS whatever is still scheduled on the fake clock.
- * The debounce is scheduled from a React effect, and under fake timers with
- * `shouldAdvanceTime` that effect can run during the advance rather than
- * before it — so the 400ms timer is occasionally due AFTER the advance
- * finishes, and switching clocks at that moment throws it away. The write then
- * never happens: measured at the moment of failure, the typed words were still
- * in the box, no draft existed, two more seconds of real time changed nothing,
- * and a single further keystroke wrote it immediately.
+ * The debounce is scheduled from a React effect, and under `shouldAdvanceTime`
+ * that effect sometimes ran DURING the advance rather than before it, leaving
+ * the 400ms timer due after the advance ended — thrown away with the clock.
+ * Measured at the moment of failure with an instrumented copy: the typed words
+ * were still in the box, no draft existed, two further seconds of REAL time
+ * changed nothing, and one more keystroke wrote it immediately. Nothing was in
+ * flight and nothing was lost by the editor; the write had simply never been
+ * started.
  *
- * It is a fact about the test's clock and not about the editor — the autosaver
- * had nothing in flight to lose — but it cost a 1-in-50 failure in a lane whose
- * whole subject is not losing words, which is the worst possible place for a
- * test nobody can trust. So the clock is advanced until the draft is actually
- * there, and the handover happens after.
+ * Advancing the fake clock until the draft appeared was tried next and failed
+ * under the full suite, where the storage write needs real turns that a faked
+ * clock does not give it.
+ *
+ * So there is no fake clock here at all. 400ms of real time per case is
+ * nothing beside a suite that runs for minutes, and it removes the whole
+ * class of problem rather than making it rarer — which, as this repository
+ * has learned before, is worse than not fixing it.
  */
 async function draftLands(provider: DexieStorageProvider, expected = 1): Promise<void> {
-  for (let step = 0; step < 100; step += 1) {
-    if ((await provider.listDrafts()).length >= expected) break;
-    await vi.advanceTimersByTimeAsync(20);
-  }
-  vi.useRealTimers();
+  await waitFor(
+    async () => expect((await provider.listDrafts()).length).toBe(expected),
+    { timeout: 10_000 },
+  );
 }
 
 describe('what the shortcut opens', () => {
@@ -130,16 +136,12 @@ describe('what the shortcut opens', () => {
 
 describe('the first words are safe without pressing anything', () => {
   it('becomes a durable sermon draft, and reopens with the exact text', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     mountCapture(db);
     const box = await notes();
 
     const typed = 'He opened on the vine and the branches, and did not hurry.';
     fireEvent.change(box, { target: { value: typed } });
-    await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
     await draftLands(db);
-
-    expect((await db.listDrafts()).length).toBe(1);
     const [draft] = await db.listDrafts();
     expect(draft.form.kind).toBe('sermon');
     expect(draft.form.notes).toBe(typed);
@@ -171,18 +173,14 @@ describe('the first words are safe without pressing anything', () => {
 
 describe('a second sermon never lands on the first', () => {
   it('starts a new draft and leaves the unfinished one alone', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     mountCapture(db);
     fireEvent.change(await notes(), { target: { value: 'Last Sunday, unfinished.' } });
-    await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
     await draftLands(db);
-    expect((await db.listDrafts()).length).toBe(1);
     const first = (await db.listDrafts())[0];
 
     // Another service, the same shortcut.
     cleanup();
     const again = await open(storeName);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(
       <RouterProvider>
         <StorageContextProvider provider={again}>
@@ -195,10 +193,7 @@ describe('a second sermon never lands on the first', () => {
     expect(box).toHaveValue('');
 
     fireEvent.change(box, { target: { value: 'This Sunday, different church.' } });
-    await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
     await draftLands(again, 2);
-
-    expect((await again.listDrafts()).length).toBe(2);
     const drafts = await again.listDrafts();
     const ids = drafts.map((each) => each.id);
     expect(new Set(ids).size).toBe(2);

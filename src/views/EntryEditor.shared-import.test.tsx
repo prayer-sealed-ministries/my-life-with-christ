@@ -12,7 +12,6 @@ import EntryEditor from './EntryEditor';
 import { RouterProvider } from '../app/router';
 import { StorageContextProvider } from '../app/storage';
 import { DexieStorageProvider } from '../storage/db';
-import { DRAFT_DEBOUNCE_MS } from '../lib/drafts';
 import {
   offerIncomingDocument,
   hasIncomingDocument,
@@ -200,26 +199,20 @@ describe('whose words they are', () => {
 describe('a share cannot take somebody’s unfinished writing', () => {
   it('leaves an existing draft exactly as it was', async () => {
     // Start a sermon and type a marker into it.
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     mount(db);
     const marker = 'UNIQUE MARKER: he began with the vine.';
     fireEvent.change(await screen.findByLabelText('Notes'), { target: { value: marker } });
-    await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 50);
     /*
-      Wait for the write under the clock that scheduled it.
+      The real clock, and 400ms of it.
 
-      `vi.useRealTimers()` discards whatever is still on the fake clock, and
-      the debounce is scheduled from a React effect that can run during the
-      advance rather than before it — so the timer is occasionally due after
-      the advance ends and is thrown away with the clock. Measured in
-      `EntryEditor.fast-capture.test.tsx`, where the same two lines failed
-      about one run in fifty.
+      A fake clock was used here to skip the settle window, and it is what made
+      the equivalent cases in `EntryEditor.fast-capture.test.tsx` fail about
+      one run in fifty: `vi.useRealTimers()` discards whatever is still
+      scheduled, and the debounce is scheduled from a React effect that does
+      not always run before the advance. Waiting is slower by a fraction of a
+      second and cannot go wrong.
     */
-    for (let step = 0; step < 100 && (await db.listDrafts()).length === 0; step += 1) {
-      await vi.advanceTimersByTimeAsync(20);
-    }
-    vi.useRealTimers();
-    expect((await db.listDrafts()).length).toBe(1);
+    await waitFor(async () => expect((await db.listDrafts()).length).toBe(1), { timeout: 10_000 });
     const [before] = await db.listDrafts();
 
     // A handout arrives and is reviewed in a fresh editor, as a share opens.
