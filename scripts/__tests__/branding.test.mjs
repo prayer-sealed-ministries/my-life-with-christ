@@ -26,10 +26,15 @@ const RETIRED = [
    * The journal screen was called "My journey" until 2026-12-30. It is retired
    * because it sat one word from the exported book's name, "My Journey With
    * Christ", and a reader could not tell from the menu which one a tap would
-   * open. Matched lower-case on purpose: the book title keeps its capital J
-   * and must not trip this.
+   * open.
+   *
+   * Case-insensitive, with the book title excused by the lookahead rather than
+   * by the casing. The first version of this pattern required a capital M, and
+   * three labels written as "Back to my journey" and "See them in my journey"
+   * walked straight past it and shipped — the rename was done everywhere the
+   * guard looked and nowhere it did not.
    */
-  { pattern: /My journey\b/, what: 'the old name for the journal screen' },
+  { pattern: /\bmy journey\b(?! with christ)/i, what: 'the old name for the journal screen' },
   { pattern: /MY JOURNEY WITH GOD/, what: 'the old book title, in the archive README banner' },
   { pattern: /my-journey-with-god\.html/i, what: 'the old book filename' },
 ];
@@ -48,6 +53,8 @@ const RETIRED = [
 const ALLOWED = new Set([
   'scripts/__tests__/branding.test.mjs',
   'src/export/roundtrip.test.ts',
+  // Asserts the retired label is not in the menu, which means naming it.
+  'src/app/AppMenu.test.tsx',
 ]);
 
 function trackedSourceFiles() {
