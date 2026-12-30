@@ -84,6 +84,14 @@ export type Route =
   | { name: 'settings' }
   | { name: 'help' }
   | { name: 'about' }
+  /**
+   * Giving, as a destination.
+   *
+   * Separate from `about` because it is a thing somebody sets out to do, not
+   * a thing they read about the app. The page and the About section render
+   * the same component, so there is one copy of the Florida disclosure.
+   */
+  | { name: 'support' }
   | { name: 'notFound'; path: string };
 
 /** Parse a location hash into a route. */
@@ -164,6 +172,8 @@ export function parseHash(hash: string): Route {
       return { name: 'help' };
     case 'about':
       return { name: 'about' };
+    case 'support':
+      return { name: 'support' };
     default:
       return { name: 'notFound', path };
   }
@@ -224,6 +234,8 @@ export function href(route: Route): string {
       return '#/help';
     case 'about':
       return '#/about';
+    case 'support':
+      return '#/support';
     default:
       return '#/';
   }

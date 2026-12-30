@@ -64,7 +64,7 @@ describe('a prayer is one box and a few facts', () => {
     for (const label of ['Kind', 'Title', 'Date', 'Add a passage', 'Add a topic']) {
       expect(screen.getByLabelText(label), `a prayer lost ${label}`).toBeTruthy();
     }
-    expect(screen.getByLabelText(/Include in the book/)).toBeTruthy();
+    expect(screen.getByLabelText(/Set this entry aside/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 
     // None of it behind a disclosure, and no disclosure to open.
@@ -134,6 +134,51 @@ describe('"Add more" reveals everything, at once', () => {
     }
     examinedAtLeast(revealed.length, 4, 'fields revealed by Add more');
     expect(screen.getByRole('button', { name: 'Fewer fields' })).toBeTruthy();
+  });
+});
+
+describe('setting an entry aside says what it does', () => {
+  /*
+   * The words alone read as "and the rest are not kept". They are kept: the
+   * archive carries every entry either way, and the mark decides what comes
+   * FIRST in the book. Each clause below was checked against the exporter —
+   * `renderBook` puts the marked entries in the opening section, and
+   * `renderForDescendants` lists them — rather than written from memory.
+   */
+  it('names it the way the website does, and explains it', async () => {
+    mount('prayer');
+    await ready('Prayer');
+
+    const box = screen.getByLabelText('Set this entry aside for those who come after me.');
+    expect(box).toBeTruthy();
+
+    // The explanation is attached to the control, not merely near it.
+    const describedBy = box.getAttribute('aria-describedby');
+    expect(describedBy, 'the checkbox explains nothing to a screen reader').toBeTruthy();
+    const hint = document.getElementById(describedBy!);
+    expect(hint?.textContent).toContain('exported either way');
+    expect(hint?.textContent).toContain('For those who come after');
+  });
+
+  it('does not claim that unmarked entries are left out', async () => {
+    mount('prayer');
+    await ready('Prayer');
+    // The failure this guards against is a reassuring rewrite that quietly
+    // says the opposite of what the exporter does.
+    expect(document.body.textContent).not.toMatch(/only (these|marked)/i);
+    expect(document.body.textContent).toContain('Everything is exported either way');
+  });
+
+  it('still stores a plain boolean, unchanged', async () => {
+    mount('prayer');
+    fireEvent.change(await ready('Prayer'), { target: { value: 'Keep this one.' } });
+    fireEvent.click(screen.getByLabelText('Set this entry aside for those who come after me.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      const [saved] = await db.listEntries();
+      expect(saved?.forDescendants).toBe(true);
+    });
   });
 });
 

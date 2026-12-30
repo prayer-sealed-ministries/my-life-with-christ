@@ -714,6 +714,7 @@ export default function EntryEditor({
    */
   const [createdId, setCreatedId] = useState<string | null>(null);
   const descendantsId = useId();
+  const descendantsHintId = useId();
   const topicPickerId = useId();
   const passagePickerId = useId();
   const bookPickerId = useId();
@@ -2188,20 +2189,54 @@ export default function EntryEditor({
     />
   );
 
+  /*
+    Setting an entry aside, and a line saying what that actually does.
+
+    The label is the owner's wording of 2026-12-30, and it matches the
+    companion website word for word so that one journal does not describe the
+    same checkbox two ways.
+
+    The line under it was asked for because the words alone can be read as
+    "and the rest are not kept". They are. Checked against the code rather
+    than written from memory:
+
+      - `renderBook` collects the marked entries and renders them as the
+        FIRST section of book/my-journey-with-christ.html, "For those who
+        come after", with its own line in the contents.
+      - `renderForDescendants` writes indexes/for-descendants.md listing them.
+      - every entry is exported regardless; `forDescendantsOnly` is an
+        optional filter a reader chooses at export time, not a consequence of
+        this box.
+      - notes/*.md records `forDescendants: true|false` either way.
+
+    So the honest claim is "everything is exported either way, and these come
+    first" — not "these are the ones that are kept".
+
+    `aria-describedby` rather than prose that merely sits nearby: a screen
+    reader reaching the checkbox should hear what it does, not find out one
+    line later.
+  */
   const descendantsField = (
-    <label
-      htmlFor={descendantsId}
-      className="mt-4 flex min-h-11 items-center gap-3 text-sm text-ink-soft"
-    >
-      <input
-        id={descendantsId}
-        type="checkbox"
-        checked={form.forDescendants}
-        onChange={(event) => update('forDescendants', event.target.checked)}
-        className="size-5 rounded border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2"
-      />
-      <span>Include in the book for my descendants</span>
-    </label>
+    <div className="mt-4">
+      <label
+        htmlFor={descendantsId}
+        className="flex min-h-11 items-center gap-3 text-sm text-ink-soft"
+      >
+        <input
+          id={descendantsId}
+          type="checkbox"
+          checked={form.forDescendants}
+          onChange={(event) => update('forDescendants', event.target.checked)}
+          aria-describedby={descendantsHintId}
+          className="size-5 shrink-0 rounded border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2"
+        />
+        <span>Set this entry aside for those who come after me.</span>
+      </label>
+      <p id={descendantsHintId} className="measure ml-8 text-xs leading-relaxed text-ink-muted">
+        Everything is exported either way. Entries set aside also come first in the book, under
+        &ldquo;For those who come after&rdquo;.
+      </p>
+    </div>
   );
 
   const passageSection = (

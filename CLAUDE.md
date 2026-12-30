@@ -25,9 +25,18 @@ npm run gate           # the guard, workflow policy, and a refs-only bundle chec
 ```
 
 ```bash
-npm run test:e2e       # Playwright, against the built site
-npm run test:a11y      # axe + keyboard + contrast + reflow
+npm run test:e2e       # builds, then runs Playwright against that build
+npm run test:a11y      # builds, then runs axe + keyboard + contrast + reflow
 ```
+
+Both build first, as of 2026-12-30. They did not, and a run against a `dist/`
+left over from an earlier branch reported two failures that were facts about
+the stale bundle rather than about the code. The build-identity guard could
+not catch it: it proves the server is serving the `dist/` on disk, which was
+true — the question it does not ask is whether that `dist/` is current.
+
+They build with whatever `DATA_PROFILE` is in the environment, so CI's
+per-profile jobs and `scripts/e2e-sweep.sh` still test the profile they set.
 
 ## Regenerating data
 

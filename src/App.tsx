@@ -37,6 +37,7 @@ const LegacyView = lazy(() => import('./views/LegacyView'));
 const SettingsView = lazy(() => import('./views/SettingsView'));
 const HelpView = lazy(() => import('./views/HelpView'));
 const AboutView = lazy(() => import('./views/AboutView'));
+const SupportView = lazy(() => import('./views/SupportView'));
 
 /** The document title for a route, also announced after navigation. */
 function titleFor(route: ReturnType<typeof useRouter>['route']): string {
@@ -75,6 +76,8 @@ function titleFor(route: ReturnType<typeof useRouter>['route']): string {
       return 'Help';
     case 'about':
       return 'About';
+    case 'support':
+      return 'Support this ministry';
     default:
       return 'Not found';
   }
@@ -158,6 +161,8 @@ function CurrentView() {
       return <HelpView />;
     case 'about':
       return <AboutView />;
+    case 'support':
+      return <SupportView />;
     default:
       return <NotFound path={route.path} />;
   }

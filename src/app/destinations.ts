@@ -37,5 +37,14 @@ export const SECONDARY: MenuDestination[] = [
   { route: { name: 'settings' }, label: 'Settings' },
   { route: { name: 'help' }, label: 'Help' },
   { route: { name: 'about' }, label: 'About' },
+  /*
+   * Its own line, by the owner's decision of 2026-12-30, and last on purpose.
+   *
+   * Somebody who has decided to give does not think "that will be under
+   * About", so it is reachable without reading anything first. It is last
+   * because the app asks for nothing: the line is there to be found, not to
+   * be met on the way to Settings.
+   */
+  { route: { name: 'support' }, label: 'Support this ministry' },
 ];
 

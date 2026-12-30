@@ -33,6 +33,7 @@ describe('every menu destination is a real route', () => {
     expect(href({ name: 'settings' })).toBe('#/settings');
     expect(href({ name: 'help' })).toBe('#/help');
     expect(href({ name: 'about' })).toBe('#/about');
+    expect(href({ name: 'support' })).toBe('#/support');
     // Data & Backup is the existing journal page under a friendlier name; the
     // route id stays `data` because it is a machine name, and renaming machine
     // names to match a label is how stored things get orphaned.
@@ -43,10 +44,20 @@ describe('every menu destination is a real route', () => {
     expect(parseHash('/settings')).toEqual({ name: 'settings' });
     expect(parseHash('/help')).toEqual({ name: 'help' });
     expect(parseHash('/about')).toEqual({ name: 'about' });
+    expect(parseHash('/support')).toEqual({ name: 'support' });
   });
 
   it('names Data & Backup for people, not for the database', () => {
     const labels = SECONDARY.map((destination) => destination.label);
-    expect(labels).toEqual(['Data & Backup', 'Settings', 'Help', 'About']);
+    expect(labels).toEqual([
+      'Data & Backup',
+      'Settings',
+      'Help',
+      'About',
+      // Its own line, by the owner's decision of 2026-12-30. Last on purpose:
+      // the app asks for nothing, so the line is there to be found rather
+      // than met on the way to Settings.
+      'Support this ministry',
+    ]);
   });
 });

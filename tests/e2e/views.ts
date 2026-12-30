@@ -129,5 +129,14 @@ export async function resolveViews(page: Page): Promise<ViewTarget[]> {
     { key: 'settings', hash: '#/settings' },
     { key: 'import', hash: '#/import' },
     { key: 'legacy', hash: '#/legacy' },
+    /*
+     * The two pages that carry the ministry's own words, including the
+     * Florida charitable solicitation disclosure. Neither was in this sweep
+     * before 2026-12-30, so the statutory text — small, muted, on a tinted
+     * rule — had never been through axe or the contrast walker at either
+     * theme or either width.
+     */
+    { key: 'about', hash: '#/about' },
+    { key: 'support', hash: '#/support' },
   ];
 }
