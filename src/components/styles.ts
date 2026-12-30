@@ -94,16 +94,19 @@ export function cardClasses({
  * — wrapped both labels. The length was right about one machine and wrong
  * about the rule.
  *
- * 17ch is the measured requirement: the longest label in this row, "Import
- * church notes", needs 16.64ch of the row's own font. `tests/e2e/sermon-layout
- * .spec.ts` re-measures it at four widths and at 200% text, and fails if a
- * label ever wraps — which is what caught the rem floor.
+ * 17ch was measured against the longest label this row once held, "Import
+ * church notes", which needed 16.64ch of the row's own font. That label has
+ * since been shortened to "Import notes" — precisely because 17ch did not fit
+ * twice on a phone — and the floor is deliberately left where it is: it is the
+ * width at which two labels stop fitting, and the shorter ones now clear it
+ * with room. `tests/e2e/sermon-layout.spec.ts` re-measures at four widths and
+ * at 200% text, and fails if a label ever wraps.
  *
- * A consequence worth knowing rather than hiding: at 390px the row is 350px,
- * two columns would be 169px each, and "Import church notes" needs 168px. It
- * does not fit with any room to breathe, so a phone stacks them. Shortening
- * that label is the only thing that would put them side by side there, and
- * that is a wording decision, not a layout one.
+ * The decision this produced, recorded because the number is the argument: at
+ * 390px the row is 350px and two columns are 169px each, and "Import church
+ * notes" needed 168px of that. It fit by a pixel on one font and not at all on
+ * a wider one, so the owner shortened the label rather than accept a row that
+ * stacked on the device the app is mostly used on.
  *
  * `1fr` columns, so the actions are the same width whatever they are called,
  * and `auto-fit` rather than `auto-fill`, so a single action fills the row

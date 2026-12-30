@@ -13,6 +13,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { assertRendered } from './floor';
 import { dismissWelcome } from './seed';
 
+
+/**
+ * Wait for the editor, whatever kind it opened as.
+ *
+ * A prayer has no Notes box and a reflection leads with its own, so "the Notes
+ * box is visible" stopped meaning "the editor is ready". The Kind control is
+ * on every sheet and says which box to expect.
+ */
+async function editorReady(page: Page) {
+  const kind = page.getByLabel('Kind', { exact: true });
+  await expect(kind).toBeVisible({ timeout: 15_000 });
+  const value = await kind.inputValue();
+  const label = value === 'prayer' ? 'Prayer' : value === 'reflection' ? 'Reflection' : 'Notes';
+  await expect(page.getByRole('textbox', { name: label, exact: true })).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await dismissWelcome(page);
 });
@@ -37,7 +53,7 @@ test('“Write about a topic” opens a reflection, filed under that topic', asy
   expect(topicName.length, 'the invitation named no topic').toBeGreaterThan(0);
 
   await invitation.click();
-  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+  await editorReady(page);
 
   // The two halves of the claim: the kind, and that the topic survived.
   await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('reflection');
@@ -54,7 +70,7 @@ test('“Add entry for this passage” opens a reflection, filed under the passa
   await expect(add).toBeVisible();
   await add.click();
 
-  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+  await editorReady(page);
   await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('reflection');
   // The passage came too: something is attached, and it is not "nothing yet".
   await expect(page.getByText('Not attached to anything yet.')).toHaveCount(0);
@@ -69,6 +85,6 @@ test('an invitation that says sermon still opens a sermon', async ({ page }) => 
   // again in its empty state, and both must open a sermon.
   await page.getByRole('link', { name: 'New sermon note' }).first().click();
 
-  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+  await editorReady(page);
   await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('sermon');
 });

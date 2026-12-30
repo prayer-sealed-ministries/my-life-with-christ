@@ -602,6 +602,16 @@ export default function EntryEditor({
   /** A failed read is not evidence that an entry or draft is absent. */
   const [loadError, setLoadError] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
+  /*
+    "Add more", on the kinds that have one.
+
+    Per entry, not remembered: it is a choice about this sheet, and a reader
+    who opened it once on a sermon should not meet an unfolded prayer.
+  */
+  const [moreOpen, setMoreOpen] = useState(false);
+  /* The button unmounts nothing, but folding back up moves a lot of the page;
+     keeping focus on it is what stops the reader losing their place. */
+  const moreRef = useRef<HTMLButtonElement>(null);
   /**
    * Details this reader has saved before, for the fields inside Details.
    *
@@ -2046,6 +2056,116 @@ export default function EntryEditor({
   const showSpeaker = form.kind === 'sermon' || form.speaker.trim() !== '';
   const showSeries = form.kind === 'sermon' || form.sermonSeries.trim() !== '';
 
+  /*
+    A prayer is one box and a few facts.
+
+    The owner's rule of 2026-12-30, the same in both editions: a prayer shows
+    the kind, the date, the title, the passage, the topics, its own box with
+    the cursor in it, "set this aside", and Save. A reflection is the same with
+    its own box. Sermon notes keep every field. Everything else waits behind
+    one button.
+
+    Three guarantees sit above the kind, and they are why this is a few named
+    values rather than ternaries in the markup:
+
+      1. A field holding words always shows, whatever the kind says.
+      2. "Add more" reveals everything at once, not a field at a time.
+      3. Nothing hidden is ever written as blank — the form holds the value
+         and `update` only ever changes what a reader touched, so a box that
+         is not on screen cannot write over what it holds.
+  */
+  const simpleKind = form.kind === 'prayer' || form.kind === 'reflection';
+  const mainBox: 'notes' | 'reflection' | 'prayer' =
+    form.kind === 'prayer' ? 'prayer' : form.kind === 'reflection' ? 'reflection' : 'notes';
+  const held = (value: string) => value.trim() !== '';
+  /** Everything a simple kind keeps out of the way until asked. */
+  const showExtras = !simpleKind || moreOpen;
+  /*
+    Whether the folded panel is holding anything.
+
+    A field with words in it always shows, and the panel is where most of them
+    live — so an entry that carries a speaker, a place, a series, tags or a
+    link opens with the panel on screen whatever its kind says. Without this,
+    changing a sermon to a reflection took the speaker off the screen while
+    leaving it in the file, which is how somebody concludes their writing was
+    lost.
+  */
+  const panelHolds =
+    held(form.place) ||
+    held(form.speaker) ||
+    held(form.sermonSeries) ||
+    held(form.tagsText) ||
+    form.links.length > 0;
+
+  /*
+    Hints that fit the kind. "What was taught" above a prayer is the app
+    asking about a sermon somebody did not come to write about.
+  */
+  const notesBox = (
+    <div ref={notesBoxRef}>
+      <MarkdownEditor
+        label="Notes"
+        hint={form.kind === 'sermon' ? 'What was taught' : 'Anything else worth keeping'}
+        // The point of the mode: the space the header, the footer, the page
+        // heading and the kind field gave up goes to the box being typed in.
+        rows={focused ? 16 : mainBox === 'notes' ? 8 : 4}
+        value={form.notes}
+        onChange={(value) => update('notes', value)}
+      />
+    </div>
+  );
+
+  // No wrapper, no indent: every control in this column shares one left edge.
+  // What separates reflection from notes is the label and its helper, which
+  // say it plainly where a rule or a tinted box only gestured at it.
+  const reflectionBox = (
+    <div>
+      <MarkdownEditor
+        label="Reflection"
+        hint="What it meant to me"
+        rows={focused ? 8 : mainBox === 'reflection' ? 8 : 5}
+        value={form.reflection}
+        onChange={(value) => update('reflection', value)}
+      />
+    </div>
+  );
+
+  const prayerBox = (
+    <TextArea
+      label="Prayer"
+      hint="What you asked, or what you want to keep praying."
+      rows={mainBox === 'prayer' ? 8 : 4}
+      value={form.prayer}
+      onChange={(event) => update('prayer', event.target.value)}
+    />
+  );
+
+  const dateField = (
+    <Field
+      label="Date"
+      type="date"
+      hint="When it happened, not when it was typed."
+      value={form.date}
+      onChange={(event) => update('date', event.target.value)}
+    />
+  );
+
+  const descendantsField = (
+    <label
+      htmlFor={descendantsId}
+      className="mt-4 flex min-h-11 items-center gap-3 text-sm text-ink-soft"
+    >
+      <input
+        id={descendantsId}
+        type="checkbox"
+        checked={form.forDescendants}
+        onChange={(event) => update('forDescendants', event.target.checked)}
+        className="size-5 rounded border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2"
+      />
+      <span>Include in the book for my descendants</span>
+    </label>
+  );
+
   const passageSection = (
     <section>
       <h2 className={SECTION_HEADING}>
@@ -2582,7 +2702,13 @@ export default function EntryEditor({
                 id={focusKindId}
                 value={form.kind}
                 onChange={(event) => update('kind', event.target.value as EntryKind)}
-                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
+                /* `max-[19rem]:px-1`: at 320px with the reader's text
+                   doubled this control gets a line to itself and needs every
+                   pixel of it. "Sermon Notes" needs 252px of what was 240,
+                   and the padding is the only part of that which is not the
+                   word itself. Measured by `focus.spec.ts`, which failed on
+                   the rename before this existed. */
+                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full max-[19rem]:px-1 min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
               >
                 {kindLabels}
               </select>
@@ -2759,8 +2885,15 @@ export default function EntryEditor({
             <div>
               <ActionRow>
                 {!form.sourceMaterial ? (
+                  /* "Import notes", not "Import church notes".
+
+                     Measured: the longer label needed 168px of a 169px column
+                     at 390px, so the row stacked on a phone rather than
+                     putting the two ways in side by side — which is what the
+                     arrangement is for. The line underneath still says whose
+                     notes they are. */
                   <Button className="w-full" onClick={() => setImportingNotes(true)}>
-                    Import church notes
+                    Import notes
                   </Button>
                 ) : null}
                 {scanner.supported ? (
@@ -2780,7 +2913,7 @@ export default function EntryEditor({
           ) : null
         ) : !form.sourceMaterial ? (
           /*
-            Quiet on every other kind. Offering "Import church notes" above an
+            Quiet on every other kind. Offering a prominent import above an
             empty prayer is the app guessing wrong about what somebody came to
             do, in the largest control on the screen — but the unusual case is
             real, and a person who does have a file for a reflection should not
@@ -2838,40 +2971,49 @@ export default function EntryEditor({
           />
         ) : null}
 
-        <div ref={notesBoxRef}>
-          <MarkdownEditor
-            label="Notes"
-            hint="What was taught"
-            // The point of the mode: the space the header, the footer, the page
-            // heading and the kind field gave up goes to the box being typed in.
-            rows={focused ? 16 : 8}
-            value={form.notes}
-            onChange={(value) => update('notes', value)}
-          />
-        </div>
+        {/* A prayer's own few facts, on the sheet rather than behind a
+            disclosure: when it happened, what it is about, and what it is
+            filed under. The passage and the topic are the same sections a
+            sermon puts at the top. */}
+        {simpleKind ? (
+          <div className="grid gap-4 sm:grid-cols-2">{dateField}</div>
+        ) : null}
+        {simpleKind ? passageSection : null}
+        {simpleKind ? topicSection : null}
 
-        {/* No wrapper, no indent: every control in this column shares one left
-            edge. What separates reflection from notes is the label and its
-            helper — "what it meant to me" against "what was taught" — which say
-            it plainly, where a rule or a tinted box only gestured at it. */}
-        <div>
-          <MarkdownEditor
-            label="Reflection"
-            hint="What it meant to me"
-            rows={focused ? 8 : 5}
-            value={form.reflection}
-            onChange={(value) => update('reflection', value)}
-          />
-        </div>
+        {/* The box this kind is about, first, with the cursor in it. Then the
+            others, where they belong or where they hold words. */}
+        {mainBox === 'notes' || showExtras || held(form.notes) ? notesBox : null}
+        {mainBox === 'reflection' || showExtras || held(form.reflection) ? reflectionBox : null}
+        {mainBox === 'prayer' || (simpleKind && (showExtras || held(form.prayer)))
+          ? prayerBox
+          : null}
+
+        {/* One button, not a field at a time. On a sermon there is nothing to
+            add: every field is already on the sheet. */}
+        {simpleKind ? descendantsField : null}
+
+        {simpleKind ? (
+          <div>
+            <Button
+              ref={moreRef}
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              {moreOpen ? 'Fewer fields' : 'Add more'}
+            </Button>
+          </div>
+        ) : null}
 
         {/* Promoted out of the Details panel deliberately. The passage is not
             an optional extra — it is most of what the note is about, and behind
             a collapsed disclosure it was never found. On a sermon note it has
             moved further still, up to the top beside the two ways in. */}
-        {filingFirst ? null : passageSection}
+        {filingFirst || simpleKind ? null : passageSection}
 
+        {simpleKind && !moreOpen && !panelHolds ? null : (
         <details
-          open={detailsOpen}
+          open={detailsOpen || simpleKind}
           onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
           className="rounded-card border border-line bg-surface p-4"
         >
@@ -2897,13 +3039,7 @@ export default function EntryEditor({
                 When and where
               </h2>
               <div className="mt-2 grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Date"
-                  type="date"
-                  hint="When it happened, not when it was typed."
-                  value={form.date}
-                  onChange={(event) => update('date', event.target.value)}
-                />
+                {simpleKind ? null : dateField}
                 <Field
                   label="Place"
                   hint="A church, or a back porch."
@@ -2957,19 +3093,7 @@ export default function EntryEditor({
                 />
               </div>
 
-              <label
-                htmlFor={descendantsId}
-                className="mt-4 flex min-h-11 items-center gap-3 text-sm text-ink-soft"
-              >
-                <input
-                  id={descendantsId}
-                  type="checkbox"
-                  checked={form.forDescendants}
-                  onChange={(event) => update('forDescendants', event.target.checked)}
-                  className="size-5 rounded border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2"
-                />
-                <span>Include in the book for my descendants</span>
-              </label>
+              {simpleKind ? null : descendantsField}
             </section>
 
             <section>
@@ -3076,27 +3200,19 @@ export default function EntryEditor({
               </div>
             </section>
 
-            <section>
-              <h2 className={SECTION_HEADING}>
-                Prayer
-              </h2>
-              <div className="mt-2">
-                <TextArea
-                  label="Prayer"
-                  hint="What you asked, or what you want to keep praying."
-                  rows={4}
-                  value={form.prayer}
-                  onChange={(event) => update('prayer', event.target.value)}
-                />
-              </div>
-            </section>
+            {simpleKind ? null : (
+              <section>
+                <h2 className={SECTION_HEADING}>Prayer</h2>
+                <div className="mt-2">{prayerBox}</div>
+              </section>
+            )}
 
             {/* On a sermon note the topic is up at the top with the passage;
                 everywhere else it stays folded away here, as the genuinely
                 optional half. */}
             {filingFirst ? null : topicSection}
           </div>
-        </details>
+        </details>)}
 
         {/*
           Said once, when work is brought back, and then it goes away on the

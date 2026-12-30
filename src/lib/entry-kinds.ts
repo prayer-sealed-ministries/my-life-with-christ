@@ -87,9 +87,57 @@ export function kindChoices(current?: EntryKind | null): readonly EntryKind[] {
   );
 }
 
-/** The word shown for each kind where there is room for the full name. */
+/**
+ * The same kinds, as the name of a collection.
+ *
+ * A tab gathers things, so it is plural: "Prayers", not "Prayer". The label
+ * above is the name of one entry's type and reads wrong over a list, and the
+ * counting words below are for sentences — three jobs that looked like one
+ * until a tab strip needed all three.
+ */
+export const KIND_TAB_LABELS: Record<EntryKind, string> = {
+  sermon: 'Sermon Notes',
+  reading: 'Bible readings',
+  prayer: 'Prayers',
+  reflection: 'Reflections',
+  letter: 'Letters',
+};
+
+/**
+ * The words shown for each kind where there is room for the full name.
+ *
+ * "Sermon Notes" rather than "Sermon", by the owner's decision on 2026-12-30:
+ * what somebody writes on a Sunday is a set of notes about a sermon, not the
+ * sermon itself, and the shorter word invited the reading that the app wanted
+ * the preaching rather than the listening.
+ *
+ * DISPLAY ONLY. The stored value is still `sermon`, in every entry, in every
+ * archive ever exported, and in `?kind=` on a link somebody bookmarked. A
+ * label is what a reader sees; a kind is what the record says.
+ *
+ * These are type NAMES, not counting words — "Sermon Notes" is what a chip
+ * says, and `KIND_COUNT_WORDS` in `src/export/context.ts` is what "7 sermon
+ * notes" is built from. One map doing both produced "7 sermon notess".
+ */
+/**
+ * The same kinds, as words to count with.
+ *
+ * Separate from the labels above because a type NAME and a counting word are
+ * different things: a chip says "Sermon Notes", and a summary says "7 sermon
+ * notes" or "1 sermon note". The README builds its sentence by appending an
+ * "s" to a lower-cased label, which turned "Sermon Notes" into "sermon notess"
+ * the moment the label grew a plural of its own.
+ */
+export const KIND_COUNT_WORDS: Record<EntryKind, { one: string; many: string }> = {
+  sermon: { one: 'sermon note', many: 'sermon notes' },
+  reading: { one: 'reading', many: 'readings' },
+  prayer: { one: 'prayer', many: 'prayers' },
+  reflection: { one: 'reflection', many: 'reflections' },
+  letter: { one: 'letter', many: 'letters' },
+};
+
 export const ENTRY_KIND_LABELS: Record<EntryKind, string> = {
-  sermon: 'Sermon',
+  sermon: 'Sermon Notes',
   reading: 'Bible reading',
   prayer: 'Prayer',
   reflection: 'Reflection',

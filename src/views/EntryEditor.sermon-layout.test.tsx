@@ -85,7 +85,13 @@ function mount(kindParam?: 'prayer' | 'reflection' | 'reading', platformScanner 
   );
 }
 
-const ready = () => waitFor(() => expect(screen.getByLabelText('Notes')).toBeTruthy());
+/* Ready when the box this kind leads with is there: a prayer has no Notes box. */
+const ready = async () => {
+  const kind = (await screen.findByLabelText('Kind', { exact: true })) as HTMLSelectElement;
+  const label =
+    kind.value === 'prayer' ? 'Prayer' : kind.value === 'reflection' ? 'Reflection' : 'Notes';
+  await waitFor(() => expect(screen.getByLabelText(label, { exact: true })).toBeTruthy());
+};
 
 /**
  * The row is the grid the two actions share.
@@ -117,7 +123,7 @@ describe('a sermon note puts the two ways in first, side by side', () => {
     const row = actionRow(container);
     expect(row, 'the two actions are not in a shared row').not.toBeNull();
     const buttons = [...row!.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    expect(buttons).toEqual(['Import church notes', 'Scan notes']);
+    expect(buttons).toEqual(['Import notes', 'Scan notes']);
   });
 
   it('gives Import the whole row when the device cannot scan', async () => {
@@ -126,7 +132,7 @@ describe('a sermon note puts the two ways in first, side by side', () => {
 
     const row = actionRow(container)!;
     expect(row.children).toHaveLength(1);
-    expect(row.querySelector('button')!.textContent?.trim()).toBe('Import church notes');
+    expect(row.querySelector('button')!.textContent?.trim()).toBe('Import notes');
     // Absent, not disabled: the row has one column and the button fills it.
     expect(screen.queryByRole('button', { name: 'Scan notes' })).toBeNull();
   });
@@ -167,7 +173,7 @@ describe('then the passage, then the topic — in the DOM, not only on screen', 
     await ready();
 
     const [importIn, scanIn, passage, topic, notes] = readingOrder(container, [
-      screen.getByRole('button', { name: 'Import church notes' }),
+      screen.getByRole('button', { name: 'Import notes' }),
       screen.getByRole('button', { name: 'Scan notes' }),
       screen.getByLabelText('Add a passage'),
       screen.getByLabelText('Add a topic'),
@@ -240,14 +246,22 @@ describe('focus mode keeps the writing surface, which is what it is for', () => 
     const row = actionRow(container);
     expect(row, 'focus mode lost the sermon row').not.toBeNull();
     expect([...row!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
-      'Import church notes',
+      'Import notes',
       'Scan notes',
     ]);
   });
 });
 
 describe('the arrangement is the sermon’s alone', () => {
-  const others = ['prayer', 'reflection', 'reading'] as const;
+  /*
+    Only the kinds that keep the old sheet.
+
+    A prayer and a reflection have their own arrangement now — the passage and
+    the topics above their one box, everything else behind "Add more" — so
+    they are no longer "where they were". The retired kinds are, and they are
+    what this block is about.
+  */
+  const others = ['reading'] as const;
 
   it.each(others)('leaves a %s where it was', async (kind) => {
     const { container } = mount(kind);
@@ -256,7 +270,7 @@ describe('the arrangement is the sermon’s alone', () => {
     expect(actionRow(container), `a ${kind} was given the sermon row`).toBeNull();
     // The quiet way in stays, neutrally worded.
     expect(screen.getByRole('button', { name: /Import notes/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Import church notes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import notes' })).toBeNull();
 
     // And Scan stays where it always was: beside the writing, below Notes.
     const [scanIn, notes] = readingOrder(container, [
@@ -273,8 +287,8 @@ describe('the arrangement is the sermon’s alone', () => {
     expect(passage).toBeGreaterThan(reflection);
   });
 
-  it('checks every other kind, not one of them', () => {
-    examinedAtLeast(others.length, 3, 'non-sermon kinds checked');
+  it('checks a kind that keeps the old sheet', () => {
+    examinedAtLeast(others.length, 1, 'kinds on the old sheet checked');
   });
 
   /*
@@ -294,11 +308,11 @@ describe('the arrangement is the sermon’s alone', () => {
     );
     cleanup();
 
+    // A reflection has no panel at all until "Add more" is pressed, so there
+    // is nothing left to advertise wrongly.
     const reflection = mount('reflection');
     await ready();
-    expect(
-      reflection.container.querySelector('summary')!.textContent,
-      'a reflection stopped listing the topic it still holds',
-    ).toContain('topics');
+    expect(reflection.container.querySelector('details')).toBeNull();
+    expect(screen.getByLabelText('Add a topic'), 'a reflection hid its topics').toBeTruthy();
   });
 });

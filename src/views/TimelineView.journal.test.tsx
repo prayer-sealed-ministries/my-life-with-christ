@@ -82,7 +82,8 @@ describe('the tabs', () => {
     const names = within(filters())
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
-    expect(names).toEqual(['All (3)', 'Sermon (2)', 'Prayer (1)']);
+    // Plural, because a tab names a collection; and Drafts is always offered.
+    expect(names).toEqual(['All (3)', 'Sermon Notes (2)', 'Prayers (1)', 'Drafts (0)']);
     examinedAtLeast(names.length, 3, 'filters offered');
   });
 
@@ -94,12 +95,12 @@ describe('the tabs', () => {
     mount();
     await ready('ZZ Sermon');
 
-    fireEvent.click(filterButton(/^Prayer/));
+    fireEvent.click(filterButton(/^Prayers/));
     await waitFor(() => expect(screen.queryByText('ZZ Sermon')).toBeNull());
     expect(screen.getByText('ZZ Prayer')).toBeTruthy();
     // Pressed, not merely coloured: colour alone carries no meaning for a
     // screen reader, and this is the only signal of which filter is on.
-    expect(filterButton(/^Prayer/)).toHaveAttribute('aria-pressed', 'true');
+    expect(filterButton(/^Prayers/)).toHaveAttribute('aria-pressed', 'true');
     expect(filterButton(/^All/)).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -114,7 +115,7 @@ describe('the tabs', () => {
     const names = within(filters())
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
-    expect(names).toContain('Bible reading (1)');
+    expect(names).toContain('Bible readings (1)');
   });
 
   it('shows no filters at all for an empty journal', async () => {
@@ -185,7 +186,7 @@ describe('nothing matching is not nothing written', () => {
     mount();
     await ready('ZZ A sermon');
 
-    fireEvent.click(filterButton(/^Sermon/));
+    fireEvent.click(filterButton(/^Sermon Notes/));
     fireEvent.change(screen.getByLabelText('Search your journal'), {
       target: { value: 'nothingmatchesthis' },
     });
@@ -193,12 +194,75 @@ describe('nothing matching is not nothing written', () => {
     await screen.findByText('Nothing here matches');
     // "None of 0" reads as an empty journal. The number has to be the number
     // the chosen filter actually holds.
-    expect(document.body.textContent).toContain('None of your 1 sermon entry matches those words.');
+    expect(document.body.textContent).toContain(
+      'None of your 1 sermon note matches those words.',
+    );
   });
 
   it('still says nothing written when nothing is written', async () => {
     mount();
     await screen.findByText('Nothing written yet');
     expect(screen.queryByText('Nothing here matches')).toBeNull();
+  });
+});
+
+describe('sort, and the drafts tab', () => {
+  it('offers newest, oldest and by title, and reorders without changing the list', async () => {
+    await seed([
+      { kind: 'sermon', title: 'ZZ Omega' },
+      { kind: 'sermon', title: 'ZZ Alpha' },
+    ]);
+    mount();
+    await ready('ZZ Omega');
+
+    const titles = () =>
+      [...document.querySelectorAll('li a span:first-child')].map((n) => n.textContent);
+    const before = titles();
+    expect(before).toHaveLength(2);
+
+    const sort = screen.getByLabelText('Sort') as HTMLSelectElement;
+    expect([...sort.options].map((o) => o.textContent)).toEqual([
+      'Newest first',
+      'Oldest first',
+      'By title',
+    ]);
+
+    fireEvent.change(sort, { target: { value: 'oldest' } });
+    await waitFor(() => expect(titles()).toEqual([...before].reverse()));
+
+    fireEvent.change(sort, { target: { value: 'title' } });
+    await waitFor(() => expect(titles()).toEqual(['ZZ Alpha', 'ZZ Omega']));
+    // Reordering is not filtering: the same entries, every time.
+    expect(new Set(titles())).toEqual(new Set(before));
+  });
+
+  it('gives unfinished writing a tab of its own, with its count', async () => {
+    await seed([{ kind: 'sermon', title: 'ZZ Saved' }]);
+    await db.putDraft({
+      id: 'fictional-draft',
+      updatedAt: '2026-10-11T00:00:00.000Z',
+      form: { kind: 'prayer', title: 'ZZ Half written' },
+    } as never);
+    mount();
+    await ready('ZZ Saved');
+
+    const drafts = within(filters()).getByRole('button', { name: /^Drafts/ });
+    expect(drafts.textContent?.trim()).toBe('Drafts (1)');
+
+    fireEvent.click(drafts);
+    await waitFor(() => expect(screen.getByText('ZZ Half written')).toBeTruthy());
+    // The saved entry is not in this tab; the unfinished one is.
+    expect(screen.queryByText('ZZ Saved')).toBeNull();
+    // And no search or sort over a list that is neither searched nor sorted.
+    expect(screen.queryByLabelText('Sort')).toBeNull();
+  });
+
+  it('says so plainly when nothing is unfinished', async () => {
+    await seed([{ kind: 'sermon', title: 'ZZ Saved' }]);
+    mount();
+    await ready('ZZ Saved');
+
+    fireEvent.click(within(filters()).getByRole('button', { name: /^Drafts/ }));
+    await screen.findByText('Nothing is unfinished');
   });
 });

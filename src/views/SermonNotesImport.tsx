@@ -217,7 +217,10 @@ export function SermonNotesImport({
         id="sermon-notes-import-heading"
         className="font-serif text-lg font-semibold text-ink"
       >
-        {church ? 'Import church notes' : 'Import notes'}
+        {/* One name for the way in and the panel it opens: a reader who taps
+             "Import notes" should not arrive at a heading that says something
+             else. What the file is stays in the line underneath. */}
+        {'Import notes'}
       </h2>
       <p className="measure mt-1 text-sm text-ink-soft">
         {church

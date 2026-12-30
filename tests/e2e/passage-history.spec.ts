@@ -141,7 +141,10 @@ test('D — search survives a trip through history and an entry', async ({ page 
 
 test('E — an unfinished draft is not part of the history', async ({ page }) => {
   await page.goto('/#/entry/new?kind=prayer');
-  await page.getByRole('textbox', { name: 'Notes' }).fill('An unfinished thought about the vine, John 15.');
+  // A prayer leads with its own box; Notes waits behind "Add more".
+  await page
+    .getByRole('textbox', { name: 'Prayer', exact: true })
+    .fill('An unfinished thought about the vine, John 15.');
   await page.waitForTimeout(1200); // past the settle window, so the draft is durable
 
   await openHistory(page, 'John 15');

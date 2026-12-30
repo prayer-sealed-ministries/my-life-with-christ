@@ -22,6 +22,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FirstVisitNotice } from '../components/FirstVisitNotice';
 import { AppMenu } from './AppMenu';
 import { BottomTabs } from './BottomTabs';
+import { MINISTRY_NAME, MINISTRY_PLACE } from '../lib/ministry';
 import { useFocusMode } from './focus-context';
 import { useNotice } from './notice-context';
 import { Link, useRouter, type Route } from './router';
@@ -363,6 +364,19 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
               The copy on this device is not a backup — export your journal
             </Link>
             .
+          </p>
+          {/* Who makes it, on every page, as the stores and Florida both
+              expect of an app that solicits at all. The link goes to About,
+              which carries the disclosure in full — a footer is not the place
+              for a statutory notice, but it is the place to say whose app
+              this is. */}
+          <p className="mt-2">
+            A ministry of{' '}
+            <Link to={{ name: 'about' }} className="underline focus-visible:outline-2">
+              {MINISTRY_NAME}
+            </Link>
+            {' \u00b7 '}
+            {MINISTRY_PLACE}
           </p>
           {/* The product home, as text rather than a link.
               A link would be a destination this application does not need and

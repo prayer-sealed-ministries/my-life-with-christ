@@ -23,8 +23,16 @@ import { Button, EmptyState, LiveRegion, Spinner, Tag } from '../components/ui';
 import { KIND_LABELS } from '../export/context';
 import { exportReminder } from '../export/reminder';
 import { formatDay, formatMonth, localDate } from '../lib/dates';
-import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
-import { filterJournal, journalTabs, MIN_QUERY, type JournalTab } from '../lib/journal-filter';
+import { KIND_COUNT_WORDS, KIND_TAB_LABELS } from '../lib/entry-kinds';
+import {
+  filterJournal,
+  journalTabs,
+  JOURNAL_SORTS,
+  MIN_QUERY,
+  sortJournal,
+  type JournalSort,
+  type JournalTab,
+} from '../lib/journal-filter';
 import {
   deletedMessage,
   forgetDeleted,
@@ -33,7 +41,8 @@ import {
   takeDeleted,
 } from '../lib/recently-deleted';
 import { markdownToPlainText } from '../lib/markdown';
-import type { Entry } from '../types';
+import { CONTROL } from '../components/styles';
+import type { Entry, EntryDraft } from '../types';
 
 /**
  * A focus ring named against the page, not against the control.
@@ -244,6 +253,34 @@ function ExportReminderBanner({
  * catch, and it is the reason this is a function with its own tests rather
  * than a template literal in the middle of a view.
  */
+/**
+ * What an empty result says, when the journal itself is not empty.
+ *
+ * Built from the counting words rather than the type name: a label is "Sermon
+ * Notes" and a count is "7 sermon notes", and running the two together gave
+ * "None of your 7 sermon notes entries", which is both wrong and slightly
+ * insulting to read.
+ */
+function noMatchMessage(inTab: number, tab: JournalTab): string {
+  if (inTab === 0) {
+    return tab === 'all'
+      ? 'You have not written anything yet.'
+      : tab === 'drafts'
+        ? 'Nothing is unfinished.'
+        : `You have not written any ${KIND_COUNT_WORDS[tab].many} yet.`;
+  }
+  const what =
+    tab === 'all' || tab === 'drafts'
+      ? inTab === 1
+        ? 'entry'
+        : 'entries'
+      : inTab === 1
+        ? KIND_COUNT_WORDS[tab].one
+        : KIND_COUNT_WORDS[tab].many;
+  // "None of your 1 sermon note matches" / "None of your 7 sermon notes match".
+  return `None of your ${inTab} ${what} ${inTab === 1 ? 'matches' : 'match'} those words.`;
+}
+
 function countMessage(shown: number, total: number, tab: JournalTab, query: string): string {
   const noun = (n: number) => (n === 1 ? 'entry' : 'entries');
   if (tab === 'all' && query.trim().length < MIN_QUERY) {
@@ -261,7 +298,9 @@ export default function TimelineView() {
   );
   const [dismissed, setDismissed] = useState(false);
   const [tab, setTab] = useState<JournalTab>('all');
+  const [sort, setSort] = useState<JournalSort>('newest');
   const [query, setQuery] = useState('');
+  const sortId = useId();
   const searchId = useId();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -270,8 +309,17 @@ export default function TimelineView() {
   const [undoable, setUndoable] = useState(() => peekDeleted());
   const [failure, setFailure] = useState('');
 
-  const tabs = useMemo(() => journalTabs(entries), [entries]);
-  const shown = useMemo(() => filterJournal(entries, tab, query), [entries, tab, query]);
+  const { data: drafts } = useStorageQuery<EntryDraft[]>(
+    (storage) => storage.listDrafts(),
+    [],
+    [],
+  );
+  const tabs = useMemo(() => journalTabs(entries, drafts.length), [entries, drafts.length]);
+  const matched = useMemo(() => filterJournal(entries, tab, query), [entries, tab, query]);
+  const shown = useMemo(
+    () => ({ ...matched, entries: sortJournal(matched.entries, sort) }),
+    [matched, sort],
+  );
 
   /*
     A tab that disappears takes the reader with it.
@@ -404,6 +452,16 @@ export default function TimelineView() {
             <Button variant="primary" onClick={() => void undo()}>
               Undo
             </Button>
+            {/*
+              "Keep deleted", not "Dismiss".
+
+              The export reminder on this same screen already has a Dismiss
+              button, and two controls with one name is ambiguous for everyone
+              — a screen-reader user hears "Dismiss, button" twice with
+              nothing to tell them apart, and a test asking for "Dismiss"
+              matched one or two of them depending on which banner happened to
+              be up. It also says what it does: the entry stays gone.
+            */}
             <Button
               variant="ghost"
               onClick={() => {
@@ -411,7 +469,7 @@ export default function TimelineView() {
                 setUndoable(null);
               }}
             >
-              Dismiss
+              Keep deleted
             </Button>
           </div>
         </div>
@@ -427,7 +485,14 @@ export default function TimelineView() {
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show">
           {tabs.map((option) => {
             const selected = option.tab === activeTab;
-            const label = option.tab === 'all' ? 'All' : ENTRY_KIND_LABELS[option.tab];
+            const label =
+              option.tab === 'all'
+                ? 'All'
+                : option.tab === 'drafts'
+                  ? 'Drafts'
+                  : // Plural, because a tab names a collection rather than a
+                    // single entry: "Prayers", not "Prayer".
+                    KIND_TAB_LABELS[option.tab];
             return (
               <Button
                 key={option.tab}
@@ -496,7 +561,29 @@ export default function TimelineView() {
         </div>
       ) : null}
 
-      {!loading && entries.length > 0 ? (
+      {/* Sort, beside the search box: both narrow or reorder the same list,
+          and a reader looking for one will be looking at the other. */}
+      {!loading && entries.length > 0 && tab !== 'drafts' ? (
+        <div className="mt-4">
+          <label htmlFor={sortId} className="text-sm font-medium text-ink-soft">
+            Sort
+          </label>
+          <select
+            id={sortId}
+            value={sort}
+            onChange={(event) => setSort(event.target.value as JournalSort)}
+            className={CONTROL}
+          >
+            {JOURNAL_SORTS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {!loading && entries.length > 0 && tab !== 'drafts' ? (
         <div className="mt-4">
           <label htmlFor={searchId} className="text-sm font-medium text-ink-soft">
             Search your journal
@@ -536,17 +623,7 @@ export default function TimelineView() {
 
         {!loading && entries.length > 0 && shown.entries.length === 0 ? (
           <EmptyState title="Nothing here matches">
-            <p>
-              {shown.inTab === 0
-                ? `You have not written anything filed as ${
-                    activeTab === 'all' ? 'this' : ENTRY_KIND_LABELS[activeTab].toLowerCase()
-                  } yet.`
-                : `None of your ${shown.inTab} ${
-                    activeTab === 'all'
-                      ? shown.inTab === 1 ? 'entry' : 'entries'
-                      : `${ENTRY_KIND_LABELS[activeTab].toLowerCase()} ${shown.inTab === 1 ? 'entry' : 'entries'}`
-                  } matches those words.`}
-            </p>
+            <p>{noMatchMessage(shown.inTab, activeTab)}</p>
             {/* The way out, said rather than left to be worked out. An empty
                 list with no explanation reads as a lost journal. */}
             <p className="mt-2">
@@ -599,7 +676,46 @@ export default function TimelineView() {
           </EmptyState>
         ) : null}
 
-        {years.map((year) => (
+        {/*
+          Unfinished writing, in its own tab.
+
+          It stays on Home as well — "Continue writing" is how most people
+          come back to a half-written note, and taking it away to put it in a
+          tab would move it further from where they left off, not closer. This
+          is the place to find the ones that are not the most recent.
+        */}
+        {!loading && tab === 'drafts'
+          ? drafts.length === 0
+            ? (
+                <EmptyState title="Nothing is unfinished">
+                  <p>A note you start and leave will wait for you here.</p>
+                </EmptyState>
+              )
+            : (
+                <ul className="space-y-3">
+                  {drafts.map((draft) => (
+                    <li key={draft.id}>
+                      <Link
+                        to={{ name: 'newEntry', draft: draft.id }}
+                        className={`block rounded-card border border-line bg-surface p-4 transition-colors hover:bg-raised ${FOCUS}`}
+                      >
+                        <span className={`block font-medium text-ink ${WRAP}`}>
+                          {draft.form?.title?.trim() || 'Untitled draft'}
+                        </span>
+                        <span className="mt-1 block text-sm text-ink-soft">
+                          Unfinished
+                          {draft.form?.kind
+                            ? ` · ${KIND_LABELS[draft.form.kind as Entry['kind']] ?? draft.form.kind}`
+                            : ''}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )
+          : null}
+
+        {tab === 'drafts' ? null : years.map((year) => (
           <section key={year.key} className="mt-8 first:mt-0">
             <h2 className="border-b border-line pb-1 font-serif text-xl font-semibold">
               {year.label}

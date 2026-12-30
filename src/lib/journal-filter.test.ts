@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { filterJournal, journalTabs, MIN_QUERY } from './journal-filter';
+import { filterJournal, journalTabs, MIN_QUERY, sortJournal } from './journal-filter';
 import { examinedAtLeast } from '../testing/floor';
 import type { Entry, EntryKind } from '../types';
 
@@ -41,32 +41,39 @@ function entry(kind: EntryKind, fields: Partial<Entry> = {}): Entry {
 
 describe('which tabs appear', () => {
   it('always offers All, even for an empty journal', () => {
-    expect(journalTabs([])).toEqual([{ tab: 'all', count: 0 }]);
+    // Drafts are always offered too, even at zero, so the strip does not move
+    // under a reader's finger when the last one is finished.
+    expect(journalTabs([])).toEqual([
+      { tab: 'all', count: 0 },
+      { tab: 'drafts', count: 0 },
+    ]);
   });
 
   it('offers a tab only for a kind the journal actually holds', () => {
     const tabs = journalTabs([entry('sermon'), entry('sermon'), entry('prayer')]);
-    expect(tabs.map((t) => t.tab)).toEqual(['all', 'sermon', 'prayer']);
-    expect(tabs.map((t) => t.count)).toEqual([3, 2, 1]);
+    expect(tabs.map((t) => t.tab)).toEqual(['all', 'sermon', 'prayer', 'drafts']);
+    expect(tabs.map((t) => t.count)).toEqual([3, 2, 1, 0]);
   });
 
   it('offers a retired kind when somebody wrote one', () => {
     // The reason the list is derived rather than fixed at three: a journal
     // with Bible readings in it must not hide a whole kind behind "All".
     const tabs = journalTabs([entry('reading'), entry('reflection')]);
-    expect(tabs.map((t) => t.tab)).toEqual(['all', 'reading', 'reflection']);
+    expect(tabs.map((t) => t.tab)).toEqual(['all', 'reading', 'reflection', 'drafts']);
   });
 
   it('keeps canonical order, not the order they were written', () => {
     const tabs = journalTabs([entry('letter'), entry('prayer'), entry('sermon')]);
-    expect(tabs.map((t) => t.tab)).toEqual(['all', 'sermon', 'prayer', 'letter']);
+    expect(tabs.map((t) => t.tab)).toEqual(['all', 'sermon', 'prayer', 'letter', 'drafts']);
   });
 
   it('counts every entry exactly once', () => {
     const journal = [entry('sermon'), entry('prayer'), entry('prayer'), entry('reading')];
     const tabs = journalTabs(journal);
     const all = tabs.find((t) => t.tab === 'all')!.count;
-    const summed = tabs.filter((t) => t.tab !== 'all').reduce((n, t) => n + t.count, 0);
+    const summed = tabs
+      .filter((t) => t.tab !== 'all' && t.tab !== 'drafts')
+      .reduce((n, t) => n + t.count, 0);
     expect(all).toBe(journal.length);
     expect(summed, 'the per-kind counts do not add up to the whole journal').toBe(all);
     examinedAtLeast(tabs.length, 4, 'tabs produced');
@@ -135,5 +142,36 @@ describe('what the words narrow to', () => {
     const many = [entry('sermon'), entry('prayer'), entry('sermon'), entry('reflection')];
     expect(filterJournal(many, 'all', '').entries).toEqual(many);
     expect(filterJournal(many, 'sermon', '').entries).toEqual([many[0], many[2]]);
+  });
+});
+
+describe('the order the list is in', () => {
+  const a = entry('sermon', { title: 'Beta' });
+  const b = entry('prayer', { title: 'Alpha' });
+  const c = entry('reflection', { title: '' });
+  const newestFirst = [a, b, c];
+
+  it('leaves newest first exactly as it arrived', () => {
+    // `listEntries` already sorts, with its own tie-break. Re-deriving that
+    // here is how two correct-looking comparators come to disagree about two
+    // entries written on one Sunday.
+    expect(sortJournal(newestFirst, 'newest')).toBe(newestFirst);
+  });
+
+  it('reverses for oldest first, rather than sorting again', () => {
+    expect(sortJournal(newestFirst, 'oldest')).toEqual([c, b, a]);
+  });
+
+  it('sorts by title, and does not bury the untitled', () => {
+    const sorted = sortJournal(newestFirst, 'title');
+    expect(sorted.map((e) => e.title)).toEqual(['Alpha', 'Beta', '']);
+  });
+
+  it('never changes which entries are in the list', () => {
+    for (const sort of ['newest', 'oldest', 'title'] as const) {
+      const sorted = sortJournal(newestFirst, sort);
+      expect(new Set(sorted.map((e) => e.id))).toEqual(new Set(newestFirst.map((e) => e.id)));
+      expect(sorted).toHaveLength(newestFirst.length);
+    }
   });
 });
