@@ -430,6 +430,16 @@ export default function TimelineView() {
             <Button variant="primary" onClick={() => void undo()}>
               Undo
             </Button>
+            {/*
+              "Keep deleted", not "Dismiss".
+
+              The export reminder on this same screen already has a Dismiss
+              button, and two controls with one name is ambiguous for everyone
+              — a screen-reader user hears "Dismiss, button" twice with
+              nothing to tell them apart, and a test asking for "Dismiss"
+              matched one or two of them depending on which banner happened to
+              be up. It also says what it does: the entry stays gone.
+            */}
             <Button
               variant="ghost"
               onClick={() => {
@@ -437,7 +447,7 @@ export default function TimelineView() {
                 setUndoable(null);
               }}
             >
-              Dismiss
+              Keep deleted
             </Button>
           </div>
         </div>

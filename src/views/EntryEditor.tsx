@@ -2582,7 +2582,13 @@ export default function EntryEditor({
                 id={focusKindId}
                 value={form.kind}
                 onChange={(event) => update('kind', event.target.value as EntryKind)}
-                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
+                /* `max-[19rem]:px-1`: at 320px with the reader's text
+                   doubled this control gets a line to itself and needs every
+                   pixel of it. "Sermon Notes" needs 252px of what was 240,
+                   and the padding is the only part of that which is not the
+                   word itself. Measured by `focus.spec.ts`, which failed on
+                   the rename before this existed. */
+                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full max-[19rem]:px-1 min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
               >
                 {kindLabels}
               </select>
