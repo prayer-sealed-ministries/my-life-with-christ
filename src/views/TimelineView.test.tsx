@@ -322,6 +322,6 @@ describe('TimelineView', () => {
     for (let i = 1; i < levels.length; i += 1) {
       expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
     }
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My journey');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My Journal');
   });
 });

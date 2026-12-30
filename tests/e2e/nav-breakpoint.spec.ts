@@ -77,7 +77,7 @@ test.describe('the navigation fits wherever it is shown', () => {
         expect(layout.navOverflow, `the main nav is cut off at ${width}px`).toBeLessThanOrEqual(0);
 
         // Every label, and the last one by name — "Search" is the one that went.
-        for (const label of ['Bible', 'Topics', 'My journey', 'Search']) {
+        for (const label of ['Bible', 'Topics', 'My Journal', 'Search']) {
           await expect(
             mainNav(page).getByRole('link', { name: label, exact: true }),
             `${label} is not visible at ${width}px`,
@@ -115,7 +115,7 @@ test.describe('below the boundary the hamburger carries everything', () => {
       await expect(panel).toBeVisible();
 
       const labels = [
-        'Home', 'Bible', 'Topics', 'My journey', 'Search',
+        'Home', 'Bible', 'Topics', 'My Journal', 'Search',
         'Data & Backup', 'Settings', 'Help', 'About',
       ];
       for (const label of labels) {

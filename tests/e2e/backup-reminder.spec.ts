@@ -90,7 +90,7 @@ test('the chosen interval decides whether the reminder is due', async ({ page })
   await seedSettings(page, { lastExportAt: daysAgo(20), backupReminderDays: 30 });
 
   await page.goto('/#/timeline');
-  await expect(page.getByRole('heading', { level: 1, name: 'My journey' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Journal' })).toBeVisible();
   await expect(
     reminderBanner(page),
     'the reminder appeared inside the chosen interval',
@@ -101,7 +101,7 @@ test('the chosen interval decides whether the reminder is due', async ({ page })
   await choose(page, 14);
 
   await page.goto('/#/timeline');
-  await expect(page.getByRole('heading', { level: 1, name: 'My journey' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Journal' })).toBeVisible();
   await expect(
     reminderBanner(page),
     'the shorter interval did not bring the reminder forward',
@@ -111,7 +111,7 @@ test('the chosen interval decides whether the reminder is due', async ({ page })
   await openSettings(page);
   await choose(page, 60);
   await page.goto('/#/timeline');
-  await expect(page.getByRole('heading', { level: 1, name: 'My journey' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Journal' })).toBeVisible();
   await expect(
     reminderBanner(page),
     'the longer interval did not send the reminder away',

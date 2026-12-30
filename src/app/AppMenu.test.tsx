@@ -81,12 +81,15 @@ describe('the application menu', () => {
     expect(PRIMARY.length + SECONDARY.length).toBeGreaterThanOrEqual(9);
   });
 
-  it('keeps "My journey" as the journal label, not the book title', () => {
-    // They are different things: one is the running timeline, the other is the
-    // lifelong artefact the export produces.
+  it('keeps "My Journal" as the journal label, not the book title', () => {
+    // They are different things: one is everything the reader has written, the
+    // other is the lifelong artefact the export produces. The two names are
+    // near enough that the distinction has to be kept on purpose — which is
+    // why this asserts the book title is absent as well as the label present.
     const labels = [...PRIMARY, ...SECONDARY].map((d) => d.label);
-    expect(labels).toContain('My journey');
+    expect(labels).toContain('My Journal');
     expect(labels).not.toContain('My Journey With Christ');
+    expect(labels).not.toContain('My Journey');
   });
 
   it('moves focus into the panel when it opens', async () => {
