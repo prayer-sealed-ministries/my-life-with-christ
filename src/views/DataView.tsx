@@ -26,6 +26,7 @@ import { useSections, type Sections } from '../app/sections';
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
 import { useFilePicker, useFileSaver } from '../platform/context';
+import { ENTRY_KINDS, ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import type { PickedFile } from '../platform/ports';
 import { pickedFromDomFile } from '../platform/web';
 import { MAX_PICKED_FILE_BYTES, pickedFileTooLargeMessage } from '../platform/file-limits';
@@ -35,7 +36,6 @@ import { PendingJournalWriteError, settlePendingJournalWrites } from '../storage
 import { Button, Card, Field, FieldRow, LiveRegion, Spinner } from '../components/ui';
 import { shouldAbandonRestore, shouldRestoreFocus } from '../lib/focus-restore';
 import { Attribution } from '../components/Attribution';
-import { KIND_LABELS } from '../export/context';
 import { exportEverything } from '../export/download';
 import {
   ArchiveIntegrityError,
@@ -54,7 +54,7 @@ import type {
   ScriptureRef,
 } from '../types';
 
-const KINDS = Object.keys(KIND_LABELS) as EntryKind[];
+const KINDS: EntryKind[] = [...ENTRY_KINDS];
 
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
@@ -644,7 +644,7 @@ export default function DataView() {
                       onChange={() => toggleKind(kind)}
                       className="h-5 w-5 rounded border-line-strong"
                     />
-                    {KIND_LABELS[kind]}
+                    {ENTRY_KIND_LABELS[kind]}
                   </label>
                 ))}
               </div>

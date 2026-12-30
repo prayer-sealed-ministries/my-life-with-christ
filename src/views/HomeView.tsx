@@ -24,7 +24,7 @@ import { readIntro, rememberIntro } from './home-intro';
 import { cardClasses } from '../components/styles';
 import { PenIcon, VolumeIcon } from '../components/icons';
 import { Spinner } from '../components/ui';
-import type { Entry, EntryDraft, EntryKind } from '../types';
+import type { Entry, EntryDraft } from '../types';
 import { isResumable } from '../lib/drafts';
 import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 
@@ -104,14 +104,6 @@ function Introduction() {
     </div>
   );
 }
-
-const KIND_LABELS: Record<EntryKind, string> = {
-  sermon: 'Sermon',
-  reading: 'Reading',
-  prayer: 'Prayer',
-  reflection: 'Reflection',
-  letter: 'Letter',
-};
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -341,7 +333,7 @@ export default function HomeView() {
                     >
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                         <span className="rounded-full bg-raised px-2 py-0.5 font-medium text-ink-soft">
-                          {KIND_LABELS[entry.kind]}
+                          {ENTRY_KIND_LABELS[entry.kind]}
                         </span>
                         <span>{formatDay(entry.date)}</span>
                         {entry.scriptureRefs?.[0] ? <span>· {entry.scriptureRefs[0]}</span> : null}

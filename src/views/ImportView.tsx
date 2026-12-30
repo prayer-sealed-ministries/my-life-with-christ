@@ -19,7 +19,6 @@ import { useStorage } from '../app/storage';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { CONTROL, cardClasses } from '../components/styles';
 import { Button, EmptyState, Field, LiveRegion, Select, Spinner, Tag } from '../components/ui';
-import { KIND_LABELS } from '../export/context';
 import { labelRef } from '../import/detect';
 import {
   formatFromName,
@@ -30,6 +29,7 @@ import {
 } from '../import/candidates';
 import { commitImport, findDuplicates, type DuplicateReport } from '../import/commit';
 import { ImportError, MAX_FILE_BYTES, describeBytes } from '../import/limits';
+import { ENTRY_KINDS, ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import type { PickedFile } from '../platform/ports';
 import { pickedFromDomFile } from '../platform/web';
 import type { EntryKind } from '../types';
@@ -47,7 +47,7 @@ const REASON_TEXT: Record<ReviewReason, string> = {
   'multiple-refs': 'Several references',
 };
 
-const KINDS = Object.keys(KIND_LABELS) as EntryKind[];
+const KINDS: EntryKind[] = [...ENTRY_KINDS];
 
 
 
@@ -408,7 +408,7 @@ function CandidateRow({
           <p className="mt-0.5 text-sm text-ink-muted">
             {[
               candidate.date || 'No date',
-              KIND_LABELS[candidate.kind],
+              ENTRY_KIND_LABELS[candidate.kind],
               candidate.ref ? labelRef(candidate.ref) : null,
               candidate.page ? `page ${candidate.page}` : null,
             ]
@@ -454,7 +454,7 @@ function CandidateRow({
             >
               {KINDS.map((kind) => (
                 <option key={kind} value={kind}>
-                  {KIND_LABELS[kind]}
+                  {ENTRY_KIND_LABELS[kind]}
                 </option>
               ))}
             </Select>
