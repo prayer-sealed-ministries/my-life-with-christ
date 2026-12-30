@@ -81,6 +81,32 @@ describe('the Support page', () => {
   });
 });
 
+describe('the Give button fits a narrow screen with the text doubled', () => {
+  /*
+   * It did not. At 320px with 200% text the row was 344px wide on CI's font
+   * and the whole page scrolled sideways — 1.4.10, found the day About and
+   * Support were first swept, on a page that had been shipping for weeks.
+   *
+   * The cause is the ordinary one: a flex item will not shrink below its own
+   * content, and this one's content is a domain name. Measured locally at
+   * 240% text, which is where a macOS font reproduces what CI's font does at
+   * 200%: 374px before, 320px after.
+   *
+   * Asserted as a class contract rather than a width, because a width
+   * measured in jsdom is a number about nothing — and the rendered-page
+   * version of this assertion is `reflow.spec.ts`, which now sweeps both
+   * pages.
+   */
+  it('may wrap and may not exceed its container', () => {
+    mount();
+    const give = screen.getByRole('link', { name: /Give at prayersealed\.org/ });
+    const className = give.className;
+    expect(className, 'the Give button cannot shrink below its own words').toContain('max-w-full');
+    expect(className, 'the Give button cannot wrap its words').toContain('flex-wrap');
+    expect(className, 'a wrapped label is not centred').toContain('text-center');
+  });
+});
+
 describe('the page and the About section cannot drift apart', () => {
   it('renders the same disclosure, the same link and the same words', () => {
     const support = mount('support');

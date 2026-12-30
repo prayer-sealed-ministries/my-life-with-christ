@@ -53,7 +53,15 @@ export function SupportMinistry() {
         <a
           href={GIVE_URL}
           rel="noreferrer noopener"
-          className={`inline-flex min-h-11 items-center justify-center rounded-control border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover ${FOCUS}`}
+          /*
+            `max-w-full` and a wrappable label, because this button carries a
+            domain name and a flex item refuses to shrink below its content.
+            At 320px with the reader's text doubled, the fixed row was 344px
+            wide on CI's font and the whole page scrolled sideways — a 1.4.10
+            failure, and the sweep found it the day About and Support were
+            first swept.
+          */
+          className={`inline-flex min-h-11 max-w-full flex-wrap items-center justify-center text-balance break-words rounded-control border border-accent bg-accent px-4 py-2 text-center text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover ${FOCUS}`}
         >
           {GIVE_LABEL}
         </a>
