@@ -268,8 +268,14 @@ describe('PassageView — writing', () => {
     const links = await screen.findAllByRole('link', { name: 'Add entry for this passage' });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
-      // The segment id is what the editor reads to pre-fill the scripture anchor.
-      expect(link).toHaveAttribute('href', `#/entry/new?anchor=${WHOLE_CHAPTER}`);
+      // The segment id is what the editor reads to pre-fill the scripture
+      // anchor, and the kind is named rather than defaulted: a route with no
+      // kind opens a SERMON, so this invitation used to ask who preached a
+      // chapter somebody was reading on their own.
+      expect(link).toHaveAttribute(
+        'href',
+        `#/entry/new?anchor=${WHOLE_CHAPTER}&kind=reflection`,
+      );
     }
   });
 
@@ -277,7 +283,10 @@ describe('PassageView — writing', () => {
     renderPassage(UNCOVERED);
 
     const links = await screen.findAllByRole('link', { name: 'Add entry for this passage' });
-    expect(links[0]).toHaveAttribute('href', `#/entry/new?anchor=${UNCOVERED}`);
+    expect(links[0]).toHaveAttribute(
+      'href',
+      `#/entry/new?anchor=${UNCOVERED}&kind=reflection`,
+    );
   });
 
   it('keeps Add entry reachable below the entries already written here', async () => {

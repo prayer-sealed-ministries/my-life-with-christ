@@ -232,8 +232,16 @@ export default function TopicView({ topicId }: { topicId: string }) {
           <EmptyState title={`Nothing written under ${topic.name} yet`}>
             <p>An entry tagged with this topic will appear here.</p>
             <p className="mt-3">
+              {/* The kind is named, not left to the default.
+
+                  A route with no kind opens a SERMON — `blankForm` defaults to
+                  it — so "Write about Marriage" opened a sermon note with a
+                  speaker field and a place, asking who preached it. Nothing in
+                  this invitation says sermon, and nothing about a topic implies
+                  one: it is a life theme somebody wants to write about, which
+                  is a reflection. */}
               <Link
-                to={{ name: 'newEntry', anchor: `topic:${topic.id}` }}
+                to={{ name: 'newEntry', kind: 'reflection', anchor: `topic:${topic.id}` }}
                 className="inline-flex min-h-11 items-center rounded-control border border-accent bg-accent text-accent-ink hover:bg-accent-hover px-4 py-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Write about {topic.name}

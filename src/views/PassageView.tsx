@@ -359,8 +359,12 @@ export default function PassageView({ bookId, segmentId }: { bookId: string; seg
   const multiChapter = chapters.length > 1;
 
   const addEntry = (
+    /* Named, for the same reason the topic invitation is: a route with no kind
+       opens a sermon, and "Add entry for this passage" says nothing about a
+       sermon. Somebody reading Genesis 35 and writing what it meant is
+       reflecting, and should not be asked who preached it. */
     <Link
-      to={{ name: 'newEntry', anchor: segmentId }}
+      to={{ name: 'newEntry', kind: 'reflection', anchor: segmentId }}
       className={`inline-flex min-h-11 w-full items-center justify-center rounded-control border border-accent bg-accent text-accent-ink hover:bg-accent-hover px-5 py-2.5 text-base font-medium transition-colors sm:w-auto ${FOCUS}`}
     >
       Add entry for this passage
