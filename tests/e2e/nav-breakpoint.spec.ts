@@ -109,7 +109,7 @@ test.describe('the navigation fits wherever it is shown', () => {
 
 test.describe('below the boundary the hamburger carries everything', () => {
   for (const width of [639, 640, 767]) {
-    test(`all ten destinations are reachable at ${width}px`, async ({ page }) => {
+    test(`all eleven destinations are reachable at ${width}px`, async ({ page }) => {
       await arrive(page, width);
       await hamburger(page).click();
 
@@ -118,7 +118,7 @@ test.describe('below the boundary the hamburger carries everything', () => {
 
       const labels = [
         'Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search',
-        'Data & Backup', 'Settings', 'Help', 'About',
+        'Data & Backup', 'Settings', 'Help', 'About', 'Support this ministry',
       ];
       for (const label of labels) {
         await expect(
@@ -126,7 +126,7 @@ test.describe('below the boundary the hamburger carries everything', () => {
           `${label} is unreachable at ${width}px`,
         ).toBeVisible();
       }
-      examinedAtLeast(labels.length, 9, `destinations checked at ${width}px`);
+      examinedAtLeast(labels.length, 11, `destinations checked at ${width}px`);
 
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();

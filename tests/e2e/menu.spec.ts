@@ -40,7 +40,7 @@ test.describe('the menu on a phone', () => {
     await expect(panel(page)).toBeVisible();
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
 
-    const labels = ['Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search', 'Data & Backup', 'Settings', 'Help', 'About'];
+    const labels = ['Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search', 'Data & Backup', 'Settings', 'Help', 'About', 'Support this ministry'];
     for (const label of labels) {
       await expect(panel(page).getByRole('link', { name: label, exact: true })).toBeVisible();
     }
