@@ -16,18 +16,32 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { assertRendered, examinedAtLeast } from './floor';
-import { dismissWelcome, forceTheme } from './seed';
+import { dismissWelcome, forceTheme, seedEntries, SEED_ENTRIES } from './seed';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-/** Every kind the editor offers, by value and by the word a reader sees. */
+/**
+ * Every kind an entry can BE, by value and by the word a reader sees.
+ *
+ * Deliberately all five, not the three a new entry can be set to. The control
+ * has to show its whole value for a kind an entry already carries, and the two
+ * retired kinds include the longest label there is — "Bible reading" — which
+ * is exactly where clipping shows up first. Sweeping only the offered three
+ * would quietly drop the hardest case this test was written for.
+ */
 const KINDS = [
-  { value: 'sermon', label: 'Sermon' },
-  { value: 'reading', label: 'Bible reading' },
-  { value: 'prayer', label: 'Prayer' },
-  { value: 'reflection', label: 'Reflection' },
-  { value: 'letter', label: 'Letter' },
+  { value: 'sermon', label: 'Sermon', offered: true },
+  { value: 'reading', label: 'Bible reading', offered: false },
+  { value: 'prayer', label: 'Prayer', offered: true },
+  { value: 'reflection', label: 'Reflection', offered: true },
+  { value: 'letter', label: 'Letter', offered: false },
 ] as const;
+
+/** A fictional saved entry of a kind no longer on the menu. */
+const SEEDED = {
+  reading: 'fictional-focus-reading',
+  letter: 'fictional-focus-letter',
+} as const;
 
 /**
  * Is the kind control showing its whole value, or part of it?
@@ -83,9 +97,64 @@ async function openEditor(page: Page, width: number, height = 844) {
   await expect(page.locator('textarea').first()).toBeVisible({ timeout: 15_000 });
 }
 
+/**
+ * Write one saved entry per retired kind, once, before anything is measured.
+ *
+ * Seeding reloads the page, so it cannot happen in the middle of a sweep that
+ * has already entered focus mode — the reload takes the mode with it and the
+ * next assertion looks for a control that is not there yet.
+ */
+async function seedRetiredKinds(page: Page) {
+  await page.goto('/');
+  await dismissWelcome(page);
+  await seedEntries(
+    page,
+    Object.entries(SEEDED).map(([kind, id]) => ({
+      ...SEED_ENTRIES[0],
+      id,
+      kind: kind as 'reading' | 'letter',
+      title: `A fictional ${kind}`,
+    })),
+  );
+}
+
+/**
+ * Put the editor into `kind`, by whichever route can actually get there.
+ *
+ * An offered kind is chosen in the control, which is what a reader does. A
+ * retired one cannot be chosen at all — it is only ever a kind an entry
+ * already IS — so it is opened by id, from `seedRetiredKinds`. The thing under
+ * test is the same either way: a control displaying that kind's full label.
+ */
+async function editorShowing(page: Page, kind: (typeof KINDS)[number], width: number) {
+  await page.setViewportSize({ width, height: 844 });
+  if (kind.offered) {
+    await page.goto('/#/entry/new');
+  } else {
+    await page.goto(`/#/entry/${SEEDED[kind.value as keyof typeof SEEDED]}`);
+  }
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('textarea').first()).toBeVisible({ timeout: 15_000 });
+  await enterFocus(page);
+  if (kind.offered) {
+    await page.locator('form select').first().selectOption(kind.value);
+  }
+}
+
+/**
+ * Make sure focus mode is on, whether or not it already was.
+ *
+ * Two traps, both met the hard way. Focus mode SURVIVES a navigation, so a
+ * sweep that moves between entries is already in it by the second one — and
+ * `name: 'Focus'` matches by substring, so the un-exact version happily found
+ * "Leave focus mode" and clicked straight back out of the mode it was asked
+ * to enter. Exact, and idempotent.
+ */
 const enterFocus = async (page: Page) => {
-  await page.getByRole('button', { name: 'Focus' }).click();
-  await expect(page.getByRole('button', { name: 'Leave focus mode' })).toBeVisible();
+  const leave = page.getByRole('button', { name: 'Leave focus mode', exact: true });
+  if ((await leave.count()) > 0) return;
+  await page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(leave).toBeVisible();
   await page.waitForTimeout(200);
 };
 
@@ -220,17 +289,16 @@ test.describe('the kind control shows what is selected', () => {
         await cdp.send('Page.enable');
         await cdp.send('Page.setFontSizes', { fontSizes: { standard: size.root, fixed: size.root } });
       }
-      await openEditor(page, size.width);
-      if (size.root !== 16) {
-        await expect(page.locator('html')).toHaveCSS('font-size', `${size.root}px`);
-      }
-      await enterFocus(page);
+      await seedRetiredKinds(page);
 
       const clipped: string[] = [];
       let checked = 0;
 
       for (const kind of KINDS) {
-        await page.locator('form select').first().selectOption(kind.value);
+        await editorShowing(page, kind, size.width);
+        if (size.root !== 16) {
+          await expect(page.locator('html')).toHaveCSS('font-size', `${size.root}px`);
+        }
         const fit = await kindFit(page);
         checked += 1;
 
@@ -301,8 +369,10 @@ test.describe('the kind control shows what is selected', () => {
   });
 
   test('survives reader-imposed text spacing', async ({ page }) => {
-    await openEditor(page, 320);
-    await enterFocus(page);
+    // The longest label there is, which is a kind an entry can only already
+    // BE — so it is seeded rather than chosen.
+    await seedRetiredKinds(page);
+    await editorShowing(page, KINDS[1], 320);
 
     // WCAG 1.4.12, applied to the one bar this lane changed.
     await page.addStyleTag({
@@ -310,8 +380,6 @@ test.describe('the kind control shows what is selected', () => {
         '*{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}p,li{margin-bottom:2em!important}',
     });
     await page.waitForTimeout(200);
-
-    await page.locator('form select').first().selectOption('reading');
     const fit = await kindFit(page);
     expect(fit.actual, 'the kind control clips with reader text spacing').toBeGreaterThanOrEqual(
       fit.needed,
