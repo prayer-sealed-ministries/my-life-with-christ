@@ -82,7 +82,27 @@ test('every tab is worth aiming at, and says which one you are on', async ({ pag
 
 test('the last line of a page is not hidden behind the bar', async ({ page }) => {
   await open(page, PHONE, '#/help');
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  /*
+    Wait for the page to BE the page before scrolling to the end of it.
+
+    Every view is a lazy chunk, so `main` exists before its content does. This
+    scrolled a one-screen placeholder to the bottom, the chunk then arrived and
+    made the document five thousand pixels tall, and the measurement was taken
+    at scrollY 0 — which failed on CI, where the chunk is slower, and passed
+    everywhere else. Received 5392px for a line that belongs at about 800.
+
+    So: wait for the heading, then scroll until the position actually is the
+    bottom rather than asking once and trusting it.
+  */
+  await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
+  await page.evaluate(async () => {
+    const atBottom = () =>
+      Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1;
+    for (let attempt = 0; attempt < 60 && !atBottom(); attempt += 1) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    }
+  });
   await page.waitForTimeout(200);
 
   const barBox = (await bar(page).boundingBox())!;
