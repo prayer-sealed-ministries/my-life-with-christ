@@ -14,6 +14,7 @@
  */
 
 import { Link } from '../app/router';
+import { PRIVACY_POLICY_LABEL, PRIVACY_POLICY_URL } from '../lib/privacy-policy';
 import AppLockSettings from './AppLockSettings';
 import { useStorage } from '../app/storage';
 import { useTheme, type ThemeChoice } from '../app/theme';
@@ -218,6 +219,19 @@ export default function SettingsView() {
             the app stores in your own device or cloud backup when backup is enabled. That is
             Apple&rsquo;s or Android&rsquo;s feature, not this app&rsquo;s, and your App Lock PIN is never
             included in it.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          The full privacy policy, covering this app and the web companion, is at{' '}
+          {/* The URL is the link text on purpose: this app has no network, so a
+              reader offline can still see the address and open it elsewhere. */}
+          <a
+            href={PRIVACY_POLICY_URL}
+            rel="noreferrer noopener"
+            className="underline focus-visible:outline-2"
+          >
+            {PRIVACY_POLICY_LABEL}
+          </a>
+          . Opening it leaves the app.
         </p>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           More detail is in{' '}

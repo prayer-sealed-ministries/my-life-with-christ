@@ -1,218 +1,143 @@
-<!--
-  MAINTENANCE NOTE — NOT PART OF THE POLICY THE READER SEES.
-
-  Source-review date: 2026-09-29
-  Source commit audited: d751f54, revised at 7fee391+ (backup-copy
-  truthfulness and INTERNET removal).
-  Audited by reading current source, not previous reports. Scope: Android
-  manifest and backup rules, Capacitor configuration, the native bridge
-  (JourneyDocumentsPlugin, AppLockPlugin, SermonNoteWidget, SharedDocument),
-  the full runtime dependency tree, storage layers, import/export, sharing,
-  and every network-capable API in src/.
-
-  Findings that shaped this policy:
-    - INTERNET was REMOVED from the manifest after proving on an API 35
-      emulator that the packaged app does not need it: the app launched,
-      the WebView served https://localhost from assets, the 700KB lazily
-      imported Scripture chunk fetched, Scripture rendered, the editor and
-      Fast Capture worked, the App Lock bridge resolved, and verify:apk
-      passed — with zero WebView or chunk-load failures.
-    - No fetch/XMLHttpRequest/WebSocket/sendBeacon anywhere in src/.
-    - No HTTP, socket or URL-opening code in android/app/src/main/java/.
-    - No analytics, advertising, crash-reporting, attribution or
-      authentication SDK in the dependency tree.
-    - No `server` block in capacitor.config.ts; loggingBehavior 'none';
-      webContentsDebuggingEnabled false.
-    - android:allowBackup="true", with backup_rules.xml and
-      data_extraction_rules.xml excluding ONLY the App Lock preferences.
-      The journal database is therefore inside Android's own backup. This
-      is disclosed below and is the one path where journal data can leave
-      the device without an in-app action.
-    - Remaining permissions: USE_BIOMETRIC and USE_FINGERPRINT, added by
-      androidx.biometric:1.1.0, pulled in by @capacitor-community/sqlite for
-      an encrypted-database feature this app does not use. Dependency-derived
-      and unchanged from the build already installed.
-
-  Resolved since first written: the in-app copy used to claim "No copy
-  exists anywhere else until you export one", which Android Auto Backup
-  made untrue. The decision was to KEEP Auto Backup (it is a real safety
-  net for a lost phone) and correct the wording instead. Every absolute
-  "nowhere else" claim in the product has been revised; Auto Backup is now
-  described conditionally, and the App Lock PIN is stated as excluded.
-
-  Not published. GitHub Pages is disabled and no live policy URL exists.
--->
-
 # Privacy Policy — My Life With Christ
 
-*Your walk, remembered.*
-
-**Last updated: 29 September 2026**
-
-My Life With Christ is a private journal for sermon notes, reflections and
-prayers. This policy explains, in plain terms, what happens to what you write.
-
-The short version: what you write stays on your device unless you choose to
-send it somewhere, or unless your phone's own backup is switched on. There is
-no account, no server of ours, and nothing is sent to us.
+- **Published by:** Prayer Sealed Ministries, Inc.
+- **Contact:** support@prayersealed.org
+- **Covers:** the My Life With Christ app for iPhone and Android, **and** the
+  web companion at journal.prayersealed.org
+- **Last updated:** 29 December 2026
 
 ---
 
-## There is no account and no service behind the app
+## The short version
 
-My Life With Christ does not operate an account system, a server, or a
-journal-sync service. You do not sign in. There is nothing to sign in to.
+My Life With Christ has no server, no account and no sign-in. What you write
+stays on your own device or in your own browser, unless you export it, share
+it, or your phone's own backup includes it. We cannot read your journal,
+because it never reaches us.
 
-The app makes no network requests of its own. It does not send your writing —
-or anything else — to us or to anyone else. We do not receive your journal, and
-we have no way to read it.
+## What we collect
 
-## What the app stores, and where
+**None of your writing.** Prayer Sealed Ministries receives none of it — not
+your notes, not your reflections or prayers, not the passages you choose, not
+how often you use it. There is no analytics, no advertising, no tracking of any
+kind, and nothing that reports to anyone else.
 
-Everything you write is stored on the device you wrote it on:
+If you email us, we receive your address and message, and use them only to
+answer you.
 
-- **Journal entries** — sermon notes, reflections, prayers, and the details
-  attached to them (date, place, speaker, series, tags, Scripture references,
-  links, topics).
-- **Unfinished drafts** — writing you have started but not saved is kept so you
-  do not lose it.
-- **A few settings** — your theme choice, how often you want to be reminded to
-  export, and whether you have seen the first-visit notice.
+## Where your writing is kept
 
-On Android this is kept in the app's own private storage. In a web browser it
-is kept in that browser's local storage for the site. In both cases it is
-ordinary application data on your own device.
+This matters, because the app and the website keep it in different places.
 
-## What the app does not do
+**In the app, on your phone or tablet.** Your writing is stored inside the
+app's own private area, which the phone keeps separate from every other app.
+Deleting the app deletes that writing from the phone. A copy may remain in a
+phone backup or in files you exported.
 
-- **No advertising.** There are no ads and no advertising software in the app.
-- **No analytics or tracking.** The app does not measure how you use it, does
-  not build a profile, and contains no analytics software.
-- **No crash or diagnostic reporting.** Nothing is sent when something goes
-  wrong.
-- **No location, contacts, calendar, photos, microphone or camera access.**
-- **No selling or sharing of your data.** We do not have it, so there is
-  nothing to sell or share.
+**On the website, in your browser.** Your writing is stored by the browser
+you are using, on that computer or phone. A different browser, a different
+device, or even a different browser profile has its own separate storage, and
+none of them can see the others. Clearing your browsing data can erase it.
 
-## When your writing can leave the device
+In both cases it is **not a backup**. Export a copy and keep it somewhere safe.
 
-There are three ways, and you are in control of all but one of them.
+## How well protected is it?
 
-### 1. When you export your journal
+We would rather tell you plainly than let you assume.
 
-Exporting creates a single `.zip` archive containing your journal in readable
-form. You choose where it goes using your device's own file picker — your
-phone's storage, a memory card, or a cloud folder such as Google Drive, if you
-pick one.
+**On iPhone.** If your iPhone has a passcode, your journal file is encrypted by
+the phone itself. It cannot be read at all until you unlock the phone for the
+first time after switching it on. After that first unlock it stays readable to
+the app, including while the screen is off. Pages you scan are held to a
+stricter rule and cannot be read whenever the phone is locked; they are deleted
+as soon as the scan is finished or discarded.
 
-That copy is yours. Once it leaves the app, it is governed by wherever you put
-it: if you save it to a cloud service, that service's terms and privacy policy
-apply to the copy you placed there. The app does not upload it anywhere and
-does not choose the destination for you.
+**On Android.** Your journal is kept in the app's private area and protected by
+the device's own encryption and your screen lock.
 
-Exporting is strongly encouraged, because the copy on your device is not a
-backup. If you lose the device, or the app's data is cleared, the journal goes
-with it.
+**On the website.** Your writing is not encrypted by us. Anyone who can use
+your browser while it is unlocked may be able to read it. The website is hosted
+by GitHub, on GitHub Pages. GitHub receives the ordinary requests needed to
+send you the pages themselves, as any website host does; your writing is not
+among them, because it never leaves your browser.
 
-### 2. When you share a single entry
+**The app does not add a password or encryption of its own to your journal.**
+What protects it is your device: its passcode, its screen lock and its own
+encryption. If somebody can unlock your phone or use your browser, they can
+read your journal.
 
-"Share this entry" prepares one entry — as a PDF or as plain text — and hands it
-to your device's share sheet, so you can send it in a message, an email, or to
-another app of your choosing.
+**There is an extra App Lock on Android only.** There is no App Lock on iPhone
+and none on the website. We would rather say so than leave you to find out.
 
-You choose what goes into it. Your reflection, your prayer, and any material
-your church provided are **switched off by default** and are only included if
-you deliberately tick them. Nothing else from your journal is included, and no
-other entry is sent.
+When you open a password-protected file that you made yourself, your password
+is used on your own device and is never sent anywhere. There is no way to
+recover a forgotten password, and this feature has not had an outside security
+review.
 
-To do this the app writes a temporary file into its own private cache and gives
-the app you chose permission to read that one file. The temporary file stays in
-the app's private storage; it is not placed in your public files.
+## The camera
 
-Once you have sent it, what happens to it is between you and whoever you sent it
-to. The app is not told what you chose and receives nothing back.
+The app asks for the camera **only** when you choose to scan notes. The
+scanned page is read on your own device. On iPhone this uses Apple's built-in
+text recognition. On Android it uses a Google text-recognition tool included
+inside the app, which has no internet access. No picture and no recognised
+text is ever sent anywhere.
 
-### 3. Your device's own backup
+## What can leave your device, and only if you send it
 
-This is the one that does not involve a choice inside the app.
+We never send your writing anywhere. It can leave your device in these ways:
 
-Android has a system backup feature that copies app data to your Google
-account. If that feature is switched on for your device, **your journal is
-included in it**. That backup belongs to you and goes to your own Google
-account, not to us — but it does mean a copy can exist off the device without
-you doing anything in the app.
+1. **Exporting.** You choose to save a copy of your journal, wherever you want
+   to put it. It is yours, and we never see it. The app saves one file holding
+   plain, readable notes you can open without this app, with a list of what is
+   inside. The app cannot put a password on that file. The website can save
+   either a plain journal file or one protected by a password you choose, and
+   the app can open a password-protected file the website made.
+2. **Sharing one entry.** You can send a single entry using your device's own
+   sharing. Your reflections and prayers are **never** included unless you
+   tick them for that one share, every time.
+3. **Your phone's own backup.** If you have iPhone or Android backups switched
+   on, your phone may include this app's storage in them, in the same way it
+   does for other apps. That is your device's backup and your account with
+   Apple or Google, not ours. We have no access to it and no way to see
+   whether it is on.
 
-Your App Lock PIN is deliberately **excluded** from that backup and never
-travels with it.
+Once you have handed a file or a message to someone else, or to another app,
+this policy no longer governs it — theirs does.
 
-If you would rather your journal were not included, Android's own Settings let
-you turn off backup for individual apps, or for the device.
+**Links you save.** If you save a link with an entry — a recording or a church
+page — opening it leaves this app and goes to that website, which has its own
+privacy policy. The app never follows a link on its own.
 
-## Receiving a document from another app
-
-You can send a document into My Life With Christ — a handout your church shared,
-for example — using "Share" or "Open in" from another app.
-
-When you do, the app shows you what it read and asks you to confirm before
-anything is added to your journal. Material from a handout is kept separate from
-your own writing and is labelled as provided material, so the two are never
-confused.
-
-## App Lock, and what it does and does not protect
-
-App Lock is optional and switched off unless you turn it on. When it is on, the
-app asks for a PIN before your journal is shown.
-
-Two honest limits:
-
-- **App Lock controls access through this app. It does not encrypt the journal
-  database.** The underlying data is exactly as readable as it was before, to
-  anything that can read the app's private storage. It does not replace your
-  device's own screen lock, which is the thing that actually protects the device.
-- Your PIN is never stored. What is stored is a verification value that cannot
-  be turned back into your PIN, kept using Android's own secure key storage so
-  that it is useless on any other device.
-
-If you forget your PIN, you can reset it by confirming your device's screen
-lock. There is no other way in, and nobody — including us — can recover it for
-you.
-
-## Permissions the app requests
-
-| Permission | Why |
-| --- | --- |
-| Use biometric / Use fingerprint | Comes from a database component the app includes. The app does not offer fingerprint or face unlock and does not use these. |
-
-The app does **not** request internet access. It has no network permission at
-all, which is why it cannot send your journal anywhere even in principle.
-
-The app does not request access to your location, contacts, calendar, photos,
-microphone, camera, or your files at large.
-
-## Keeping and deleting your writing
-
-Your journal stays until you remove it. You can delete any entry from within the
-app, and deleting it is permanent.
-
-Uninstalling the app, or clearing its data in Android's Settings, destroys
-everything it holds on that device — every entry, every unfinished draft, and
-your App Lock settings. There is no copy for us to restore, because we never had
-one. Any archives you exported are unaffected, because they are yours and live
-wherever you put them.
+**Giving.** If you choose to give, that happens on our website,
+prayersealed.org, and is handled there by Stripe. The app takes no payment, and
+nothing about you or your journal is sent with you.
 
 ## Children
 
-My Life With Christ is a personal journal intended for a general audience. It
-does not knowingly collect information from anyone, of any age, because it does
-not collect information at all.
+My Life With Christ is a general-audience journal. It has no accounts, no
+messaging, and no way to contact other people through the app. It is not
+directed at children under 13, and we do not knowingly collect personal
+information from them. A parent or guardian should help a child decide what to
+write and share.
+
+## Your rights, and your control
+
+Because we hold none of your writing, there is nothing for us to show you,
+correct, or delete. You hold all of it:
+
+- **See it** — it is on your device, in the app or the website.
+- **Take it** — export it whenever you like, in a form you can read without us.
+- **Delete it** — delete an entry, or delete the app, or clear the website's
+  storage from your browser.
+
+If you have emailed us, you can ask us to delete those messages.
 
 ## Changes to this policy
 
-If the app's behaviour changes in a way that affects this policy, the policy
-will be updated and the date at the top will change.
+If this policy changes, the date at the top changes with it. Anything
+important will be described in the release notes.
 
 ## Contact
 
-[PRIVACY CONTACT TO BE PROVIDED]
-
-Website: mylifewithchrist.com
+support@prayersealed.org
+Prayer Sealed Ministries, Inc.

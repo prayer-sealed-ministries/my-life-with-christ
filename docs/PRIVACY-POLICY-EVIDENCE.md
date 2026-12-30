@@ -1,6 +1,6 @@
 # Evidence behind the privacy policy
 
-**Not part of the published policy.** `PRIVACY-POLICY-DRAFT.md` is written for a
+**Not part of the published policy.** `PRIVACY-POLICY.md` is written for a
 church member and carries no file names. This file is the working record: what
 each sentence rests on, and what was deliberately left out.
 
@@ -73,22 +73,39 @@ declared `INTERNET`. That re-verification is still owed.
 
 ## One policy, not two
 
-`docs/PRIVACY-POLICY.md` is **not published anywhere**. No workflow deploys
-`docs/`, the app links to no policy URL, and the Pages workflow publishes
-`dist/`. Calling it "the live policy" earlier was wrong: it is a repository
-document, like this one.
+Approved by the owner on 2026-12-29 and published. What happened:
 
-The plan is one policy, and these two steps when the draft is approved:
+1. `docs/PRIVACY-POLICY-DRAFT.md` was deleted and its approved text became
+   `docs/PRIVACY-POLICY.md`, so only one document exists in the repository.
+2. It is served at `journal.prayersealed.org/privacy`, from the companion
+   repository's `dist/`, and linked from the companion's storage page and from
+   the app's own Privacy screen.
 
-1. Replace `docs/PRIVACY-POLICY.md` with the approved text, so only one
-   document exists in the repository.
-2. Publish it at `journal.prayersealed.org/privacy`, matching
-   `app.prayersealed.org/privacy`, and link it from the app's own
-   Privacy screen and from the companion's storage page.
+`docs/` is still deployed by nothing. The companion repository holds a copy of
+this text as its own build input and generates the page from it, so the page
+and that copy cannot drift — a test fails if they do. Keeping the two
+repositories' copies identical is a manual step, so the companion records the
+SHA-256 of the file it was copied from.
 
-Until then the two differ in places — the older file describes App Lock at
-length and predates the general-audience decision — which is a second reason
-not to leave both standing.
+### What the approved text says that the draft did not
+
+Nine corrections the owner asked for, each because the draft claimed more than
+the code does:
+
+| Correction | Why it was needed |
+| --- | --- |
+| "unless you export it, share it, or your phone's own backup includes it" | The short version promised more than the backup section admits |
+| "**None of your writing.**" rather than "**Nothing.**" | An email to support is something we hold |
+| "If you email us, we receive your address and message" | Said plainly rather than left out |
+| "deletes that writing from the phone. A copy may remain in a phone backup or in files you exported" | Deleting the app reaches neither |
+| "If your iPhone has a passcode" | `NSFileProtectionCompleteUntilFirstUserAuthentication` protects nothing without one |
+| Apple's text recognition named on iPhone, the bundled Google tool on Android | "the software already built into your phone" is not true of Android |
+| The backup moved into the numbered list, as the third way writing can leave | It was a paragraph under a list that said "Two things can" |
+| "The app cannot put a password on that file. The website can" | The app has no `subtle.encrypt` at all; the website's `core.js` has one, and the app can only decrypt |
+| "hosted by GitHub, on GitHub Pages" | `curl -sI https://journal.prayersealed.org/` returns `server: GitHub.com` |
+
+The last two were the ones that needed checking rather than reading. Both were
+checked before the text was changed.
 
 ## Android recognition, named exactly
 
