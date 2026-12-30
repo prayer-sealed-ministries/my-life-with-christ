@@ -123,6 +123,49 @@ describe('"Add more" reveals everything, at once', () => {
   });
 });
 
+describe('the cursor waits in the box this kind is about', () => {
+  /*
+   * The owner's rule names it: "My prayer (main box, cursor here)". It was the
+   * one part of the sheet that was not done — fast capture looked inside the
+   * NOTES box for a textarea to claim, and a prayer does not render one, so
+   * the cursor stayed on the shell's heading wrapper. Measured on the built
+   * app before this test existed: `document.activeElement` was BODY on a new
+   * prayer, the heading wrapper on a new reflection, and the notes box only on
+   * a sermon.
+   */
+  for (const [kind, box] of [
+    [undefined, 'Notes'],
+    ['prayer', 'Prayer'],
+    ['reflection', 'Reflection'],
+  ] as const) {
+    it(`puts it in ${box} on a new ${kind ?? 'sermon'}`, async () => {
+      mount(kind);
+      const target = await ready(box);
+      await waitFor(() => expect(document.activeElement).toBe(target));
+    });
+  }
+});
+
+describe('a prayer does not offer an import above the prayer', () => {
+  const importButton = () => screen.queryByRole('button', { name: /Import notes/ });
+
+  it('waits behind Add more, and comes back with everything else', async () => {
+    mount('prayer');
+    await ready('Prayer');
+    expect(importButton(), 'a prayer leads with an import button').toBeNull();
+
+    fireEvent.click(addMore()!);
+    await waitFor(() => expect(screen.getByLabelText('Notes', { exact: true })).toBeTruthy());
+    expect(importButton(), 'Add more left the import behind').not.toBeNull();
+  });
+
+  it('is still on the sheet for a sermon, where it is the way in', async () => {
+    mount();
+    await ready('Notes');
+    expect(importButton()).not.toBeNull();
+  });
+});
+
 describe('a field holding words always shows, whatever the kind says', () => {
   it('keeps notes on screen when a sermon becomes a prayer', async () => {
     mount();

@@ -80,6 +80,24 @@ const prominentImport = () => screen.queryByRole('button', { name: 'Import notes
 /** The quiet way in, for the kinds a handout is unusual on. */
 const quietImport = () => screen.queryByRole('button', { name: 'Import notes\u2026' });
 
+/**
+ * Where the quiet way in lives, which is not the same on every kind.
+ *
+ * The owner's rule of 2026-12-30 lists what a prayer and a reflection show,
+ * and an import button is not on it — so on those two it waits behind "Add
+ * more" with everything else. On `reading`, which keeps the older sheet, it is
+ * still on screen from the start. Both are the same control and the same
+ * panel; only the number of taps differs.
+ */
+async function revealQuietImport() {
+  const more = screen.queryByRole('button', { name: 'Add more' });
+  if (more) {
+    fireEvent.click(more);
+    await waitFor(() => expect(quietImport()).not.toBeNull());
+  }
+  return quietImport();
+}
+
 const providedNotesHeading = () =>
   screen.queryByRole('heading', { name: 'Provided notes', level: 2 }) ??
   screen.queryByText('Provided notes');
@@ -138,8 +156,14 @@ describe('the kinds a handout is unusual on', () => {
       expect(prominentImport()).toBeNull();
       expect(screen.queryByText(/A file your church handed out/i)).toBeNull();
 
-      // But the capability is not: one quiet, neutrally worded line remains.
-      const quiet = quietImport();
+      // But the capability is not: one quiet, neutrally worded line remains —
+      // on the pared-back kinds, behind the button that reveals the rest.
+      if (kind === 'prayer' || kind === 'reflection') {
+        expect(quietImport(), `${kind} leads with an import button`).toBeNull();
+      } else {
+        expect(quietImport(), `${kind} lost its way to import`).not.toBeNull();
+      }
+      const quiet = await revealQuietImport();
       expect(quiet, `${kind} must keep a way to import`).not.toBeNull();
       expect(quiet!.textContent).toMatch(/^Import notes/);
       // Neutral on purpose: on these kinds the file may not be a church's.
@@ -155,7 +179,9 @@ describe('switching kind', () => {
 
     fireEvent.change(kindField(), { target: { value: 'prayer' } });
     await waitFor(() => expect(prominentImport()).toBeNull());
-    expect(quietImport()).not.toBeNull();
+    // A prayer's sheet leads with the prayer; the way in is behind "Add more".
+    expect(quietImport()).toBeNull();
+    expect(await revealQuietImport()).not.toBeNull();
 
     fireEvent.change(kindField(), { target: { value: 'sermon' } });
     await waitFor(() => expect(prominentImport()).not.toBeNull());
@@ -260,7 +286,7 @@ describe('the quiet route reaches the same place', () => {
     // Nothing to show yet.
     expect(providedNotesHeading()).toBeNull();
 
-    fireEvent.click(quietImport()!);
+    fireEvent.click((await revealQuietImport())!);
 
     // The review step is the same one a sermon gets — no second flow.
     const input = (await screen.findByLabelText('Sermon notes file')) as HTMLInputElement;
@@ -307,7 +333,7 @@ describe('the panel is framed the way the way in was', () => {
   for (const kind of ['reading', 'prayer', 'reflection'] as const) {
     it(`a ${kind} opens a panel that does not claim a church`, async () => {
       await open(`#/entry/new?kind=${kind}`);
-      fireEvent.click(quietImport()!);
+      fireEvent.click((await revealQuietImport())!);
 
       await screen.findByLabelText('Sermon notes file');
       expect(panelHeading().textContent).toBe('Import notes');

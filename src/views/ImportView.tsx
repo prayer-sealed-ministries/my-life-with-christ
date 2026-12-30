@@ -343,7 +343,7 @@ export default function ImportView() {
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <Button variant="primary" onClick={() => navigate({ name: 'timeline' })}>
-                  See them in my journey
+                  See them in My Journal
                 </Button>
                 <Button onClick={reset}>Import another file</Button>
               </div>
