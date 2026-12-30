@@ -75,7 +75,7 @@ import {
   type PassageSearchResult,
   type PassageMatch,
 } from '../lib/passage-search';
-import { ENTRY_KINDS, ENTRY_KIND_LABELS, resolveEntryKind } from '../lib/entry-kinds';
+import { ENTRY_KIND_LABELS, kindChoices, resolveEntryKind } from '../lib/entry-kinds';
 import { formatDay } from '../lib/dates';
 import { describeProvenance } from '../lib/provided-notes';
 import { SermonNotesImport } from './SermonNotesImport';
@@ -101,10 +101,15 @@ import type {
 } from '../types';
 
 /** The dropdown, built from the canonical list so it cannot fall behind it. */
-const KINDS: Array<{ value: EntryKind; label: string }> = ENTRY_KINDS.map((value) => ({
-  value,
-  label: ENTRY_KIND_LABELS[value],
-}));
+/**
+ * The options for the Kind chooser, for an entry that is already `current`.
+ *
+ * Built per render rather than once at module load, because the list is not a
+ * constant: three kinds are offered, and an entry that already IS a retired
+ * kind keeps its own in the list. See `kindChoices`.
+ */
+const kindOptionsFor = (current?: EntryKind | null): Array<{ value: EntryKind; label: string }> =>
+  kindChoices(current).map((value) => ({ value, label: ENTRY_KIND_LABELS[value] }));
 
 /**
  * The editor's own state, and the shape a recovery draft stores verbatim.
@@ -1969,7 +1974,7 @@ export default function EntryEditor({
 
   const canSave = hasContent(form);
 
-  const kindLabels = KINDS.map((kind) => (
+  const kindLabels = kindOptionsFor(form.kind).map((kind) => (
     <option key={kind.value} value={kind.value}>
       {kind.label}
     </option>
@@ -2006,6 +2011,27 @@ export default function EntryEditor({
     Focus — and the row is one line, the same height the single button was.
   */
   const filingFirst = sermonLayout && !focused;
+
+  /*
+    Speaker and Series belong to a sermon, and to nothing else — judged one
+    field at a time, because the rule below is about a field holding words and
+    not about a pair.
+
+    A prayer has no speaker and no series; offering those two boxes on every
+    entry made the sheet longer than the writing, and asked a question that
+    cannot be answered. The companion settled this first — "a prayer has no
+    speaker and no series" — and the two editions must agree, because the same
+    journal is written in both.
+
+    The opposite rule matters more, and is the one asserted hardest: **a field
+    holding somebody's words is never hidden.** Kinds change. Somebody writes a
+    sermon note, names the speaker, then decides it was really a reflection —
+    and the speaker they typed must not vanish from the screen while staying in
+    the file, which is how a person comes to believe their writing was lost.
+    Content wins over tidiness, every time.
+  */
+  const showSpeaker = form.kind === 'sermon' || form.speaker.trim() !== '';
+  const showSeries = form.kind === 'sermon' || form.sermonSeries.trim() !== '';
 
   const passageSection = (
     <section>
@@ -2843,8 +2869,12 @@ export default function EntryEditor({
                 advertising it sends a reader in to look for something that is
                 not there — which is worse than not listing it at all. */}
             <span className="ml-2 text-xs text-ink-muted">
-              Date, place, speaker, series, tags, links, prayer
-              {filingFirst ? '' : ', topics'}
+              {['Date', 'place']
+                .concat(showSpeaker ? ['speaker'] : [])
+                .concat(showSeries ? ['series'] : [])
+                .concat(['tags', 'links', 'prayer'])
+                .concat(filingFirst ? [] : ['topics'])
+                .join(', ')}
             </span>
           </summary>
 
@@ -2875,32 +2905,36 @@ export default function EntryEditor({
                     />
                   }
                 />
-                <Field
-                  label="Speaker"
-                  value={form.speaker}
-                  onChange={(event) => update('speaker', event.target.value)}
-                  below={
-                    <RecentDetailChips
-                      field="speaker"
-                      spoken="speaker"
-                      values={saved.speaker}
-                      onChoose={chooseDetail}
-                    />
-                  }
-                />
-                <Field
-                  label="Series"
-                  value={form.sermonSeries}
-                  onChange={(event) => update('sermonSeries', event.target.value)}
-                  below={
-                    <RecentDetailChips
-                      field="sermonSeries"
-                      spoken="series"
-                      values={saved.sermonSeries}
-                      onChoose={chooseDetail}
-                    />
-                  }
-                />
+                {showSpeaker ? (
+                  <Field
+                    label="Speaker"
+                    value={form.speaker}
+                    onChange={(event) => update('speaker', event.target.value)}
+                    below={
+                      <RecentDetailChips
+                        field="speaker"
+                        spoken="speaker"
+                        values={saved.speaker}
+                        onChoose={chooseDetail}
+                      />
+                    }
+                  />
+                ) : null}
+                {showSeries ? (
+                  <Field
+                    label="Series"
+                    value={form.sermonSeries}
+                    onChange={(event) => update('sermonSeries', event.target.value)}
+                    below={
+                      <RecentDetailChips
+                        field="sermonSeries"
+                        spoken="series"
+                        values={saved.sermonSeries}
+                        onChoose={chooseDetail}
+                      />
+                    }
+                  />
+                ) : null}
                 <Field
                   className="sm:col-span-2"
                   label="Tags"

@@ -122,14 +122,17 @@ describe('what a blank entry opens as', () => {
     await open('#/entry/new?kind=prayer');
     expect(kindField().value).toBe('prayer');
 
-    fireEvent.change(kindField(), { target: { value: 'letter' } });
-    fireEvent.change(await notesBox(), { target: { value: 'Dear Sarah,' } });
+    // An OFFERED kind. This used to pick `letter`, which is no longer in the
+    // chooser — the claim here is that the reader's choice beats the route's,
+    // not that any particular kind is on the menu.
+    fireEvent.change(kindField(), { target: { value: 'reflection' } });
+    fireEvent.change(await notesBox(), { target: { value: 'What it meant, later.' } });
     fireEvent.click(saveButton());
 
     await waitFor(async () => {
       const entries = await db.listEntries();
       expect(entries).toHaveLength(1);
-      expect(entries[0].kind, 'the route overruled the reader').toBe('letter');
+      expect(entries[0].kind, 'the route overruled the reader').toBe('reflection');
     });
   }, 20_000);
 });
