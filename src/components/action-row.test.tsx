@@ -39,20 +39,27 @@ describe('ActionRow', () => {
     expect(row().className).toContain('grid');
   });
 
-  it('stacks on the width the words need, in rem, not on a breakpoint', () => {
+  it('stacks on the width the words need, in ch, not on a breakpoint', () => {
     render(
       <ActionRow data-testid="row">
         <Button>One</Button>
       </ActionRow>,
     );
     const className = row().className;
-    expect(className).toMatch(/repeat\(auto-fit,minmax\(min\(\d+(\.\d+)?rem,100%\),1fr\)\)/);
+    expect(className).toMatch(/repeat\(auto-fit,minmax\(min\(\d+(\.\d+)?ch,100%\),1fr\)\)/);
     // The cap is load-bearing: a bare rem floor is a floor, so on a container
     // narrower than it the column keeps the floor and hangs off the screen.
     expect(className, 'the floor lost its container cap').toContain('100%');
     // The failure this guards: swapping the rule for `sm:grid-cols-2`, which
     // reads the screen instead of the text and so never stacks for a reader at
     // 200% text on a laptop.
+    //
+    // And the unit matters as much as the rule. `auto-fit` counts columns from
+    // the floor, never from the text, so a floor narrower than the longest
+    // label squeezes it onto two lines instead of stacking the row. A `rem`
+    // floor was measured on macOS, was correct there, and wrapped both labels
+    // on CI's Linux font; `ch` tracks the font that is actually rendering.
+    expect(className, 'the floor stopped tracking the font').toContain('ch,');
     expect(className, 'a screen-size breakpoint came back').not.toMatch(/\b(sm|md|lg|xl):/);
     // And the element really wears the design system's rule, not a copy of it.
     expect(className.startsWith(ACTION_ROW)).toBe(true);

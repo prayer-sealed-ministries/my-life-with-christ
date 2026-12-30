@@ -102,8 +102,25 @@ test('one action fills the row, rather than sitting beside a gap', async ({ page
   expect(Math.abs(only.width - rowBox.width)).toBeLessThanOrEqual(1);
 });
 
-test('two actions share the width exactly, on a phone and on a laptop', async ({ page }) => {
-  for (const width of [390, 1280]) {
+/** How many lines of text the labels in the row are using. */
+async function labelLines(page: Page): Promise<number[]> {
+  return page.$$eval(`${ROW} > *`, (elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+      const inner =
+        element.getBoundingClientRect().height -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom) -
+        parseFloat(style.borderTopWidth) -
+        parseFloat(style.borderBottomWidth);
+      return Math.round(inner / lineHeight);
+    }),
+  );
+}
+
+test('two actions share the width exactly wherever they fit side by side', async ({ page }) => {
+  for (const width of [768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/${EDITOR}`);
     await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
@@ -118,49 +135,84 @@ test('two actions share the width exactly, on a phone and on a laptop', async ({
   }
 });
 
-test('the labels are not squeezed: the row stacks before a button wraps', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/${EDITOR}`);
-  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
-  expect(await addSecondAction(page, 'Scan notes')).toBe(2);
+/*
+  The claim that matters, and the one CI caught a lie about.
 
-  // Side by side at the default size, and each label still on one line. This
-  // is what the 10rem floor is claiming, and it is the half that is a guess
-  // until a browser with the real font has measured it.
-  const [left, right] = await boxes(page);
-  expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-  const heights = await page.$$eval(`${ROW} > *`, (elements) =>
-    elements.map((element) => {
-      const style = getComputedStyle(element);
-      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
-      const inner = element.getBoundingClientRect().height
-        - parseFloat(style.paddingTop)
-        - parseFloat(style.paddingBottom)
-        - parseFloat(style.borderTopWidth)
-        - parseFloat(style.borderBottomWidth);
-      return Math.round(inner / lineHeight);
-    }),
-  );
-  examinedAtLeast(heights.length, 2, 'labels measured for wrapping');
-  expect(heights, 'a label wrapped onto a second line instead of the row stacking').toEqual([1, 1]);
+  `auto-fit` counts columns from the FLOOR, never from the text. A floor
+  narrower than the longest label therefore does not stack the row — it makes
+  two columns and squeezes the label onto two lines. A `rem` floor was measured
+  on macOS, was right there, and wrapped both labels on CI's Linux font. So
+  this sweeps the widths rather than asserting one, and it is the reason the
+  floor is in `ch`.
+*/
+test('no label is ever squeezed onto a second line', async ({ page }) => {
+  const checked: string[] = [];
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${EDITOR}`);
+    await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+    expect(await addSecondAction(page, 'Scan notes')).toBe(2);
+
+    const lines = await labelLines(page);
+    expect(lines.length, `no actions measured at ${width}px`).toBe(2);
+    expect(lines, `a label wrapped at ${width}px instead of the row stacking`).toEqual([1, 1]);
+    checked.push(`${width}px`);
+  }
+  examinedAtLeast(checked.length, 4, 'widths swept for squeezed labels');
 });
 
-test('at 200% text the row stacks, and each action takes the full width', async ({ page }) => {
+/*
+  A phone stacks them, and that is the honest outcome rather than a compromise.
+
+  At 390px the row is 350px, two columns would be 169px each, and "Import
+  church notes" needs 168px of that — it does not fit with any room to breathe.
+  Shortening that label is the only thing that would put the two side by side
+  on a phone, and that is a wording decision rather than a layout one.
+*/
+test('a phone stacks them, because the words do not fit, and each fills the row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/${EDITOR}`);
   await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
-
-  // What a browser's text-only zoom does: every rem grows, including the
-  // row's own floor. This is the case a screen-width breakpoint gets wrong.
-  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   expect(await addSecondAction(page, 'Scan notes')).toBe(2);
 
   const [first, second] = await boxes(page);
   const rowWidth = await page.$eval(ROW, (element) => element.getBoundingClientRect().width);
-  expect(second.y, 'the row did not stack at 200% text').toBeGreaterThan(first.y);
+  expect(second.y, 'two labels this long were put side by side on a phone').toBeGreaterThan(first.y);
+  expect(Math.abs(first.width - rowWidth)).toBeLessThanOrEqual(1);
+  expect(Math.abs(second.width - rowWidth)).toBeLessThanOrEqual(1);
+  expect(await labelLines(page), 'a label wrapped even with the whole row to itself').toEqual([1, 1]);
+});
+
+/*
+  The same screen, bigger text, a different answer — which is the whole case
+  for sizing the floor in `ch` rather than at a breakpoint.
+
+  The width is chosen so the two labels fit side by side at the default size
+  and do not fit at 200%. A `sm:grid-cols-2` breakpoint would show two columns
+  in both, squeezing the reader who needs the larger text; at 1280px the row
+  correctly keeps two columns even at 200%, because there the words still fit.
+*/
+test('the same width answers differently when the reader doubles the text', async ({ page }) => {
+  await page.setViewportSize({ width: 520, height: 900 });
+  await page.goto(`/${EDITOR}`);
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+  expect(await addSecondAction(page, 'Scan notes')).toBe(2);
+
+  const [before, beside] = await boxes(page);
+  expect(Math.abs(before.y - beside.y), 'they were not side by side to begin with').toBeLessThanOrEqual(1);
+
+  // What a browser's text-only zoom does: every ch grows, the floor with it.
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  // Re-measured after the zoom, not before: the page's own padding is in rem
+  // too, so the row itself is narrower once the text doubles. Comparing to the
+  // old width would report a full-width action as 40px short.
+  const rowWidth = await page.$eval(ROW, (element) => element.getBoundingClientRect().width);
+  const [first, second] = await boxes(page);
   const widths = `row ${rowWidth}, first ${first.width}, second ${second.width}`;
+  expect(second.y, 'the row did not stack at 200% text').toBeGreaterThan(first.y);
   expect(Math.abs(first.width - rowWidth), widths).toBeLessThanOrEqual(1);
   expect(Math.abs(second.width - rowWidth), widths).toBeLessThanOrEqual(1);
+  expect(await labelLines(page), 'a label wrapped at 200% text').toEqual([1, 1]);
 });
 
 test('what a reader meets first is what a keyboard meets first', async ({ page }) => {
