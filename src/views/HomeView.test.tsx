@@ -116,7 +116,13 @@ describe('HomeView', () => {
     ]);
     // The card carries the kind and the date; the speaker moved off Home when
     // recents became cards rather than rows of metadata.
-    expect(screen.getByRole('link', { name: /Newest/ })).toHaveTextContent('Sermon');
+    //
+    // "Sermon Notes" in full, which is the owner's decision of 2026-12-30 and
+    // the reason this assertion is written against the exact words: it used to
+    // read `toHaveTextContent('Sermon')`, which is a substring match and was
+    // therefore satisfied by the card saying either thing. Home said "Sermon"
+    // above a journal row that said "Sermon Notes" and nothing failed.
+    expect(screen.getByRole('link', { name: /Newest/ })).toHaveTextContent('Sermon Notes');
   });
 
   it('welcomes an empty journal rather than showing a blank space', async () => {

@@ -25,7 +25,7 @@ import { useStorageQuery } from '../app/storage';
 import { EmptyState, LiveRegion, Spinner, Tag } from '../components/ui';
 import { TopicChips } from '../components/TopicChips';
 import { topicsForSpan } from '../lib/topic-index';
-import { KIND_LABELS } from '../export/context';
+import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import { loadPassage, refToString, type PassageVerse } from '../lib/bible';
 import { BOOK_NAMES } from '../lib/canon';
 import { entriesAnchoredTo } from '../lib/journal-search';
@@ -139,7 +139,7 @@ function EntryCard({ entry }: { entry: Entry }) {
           the order do the work, so nothing depends on position alone. */}
       <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft">
         <time dateTime={entry.date}>{formatDate(entry.date)}</time>
-        <span>{KIND_LABELS[entry.kind]}</span>
+        <span>{ENTRY_KIND_LABELS[entry.kind]}</span>
         {entry.speaker ? (
           <span>
             <span className="sr-only">Speaker: </span>

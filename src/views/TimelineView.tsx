@@ -20,10 +20,9 @@ import { useId, useMemo, useState } from 'react';
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
 import { Button, EmptyState, LiveRegion, Spinner, Tag } from '../components/ui';
-import { KIND_LABELS } from '../export/context';
 import { exportReminder } from '../export/reminder';
 import { formatDay, formatMonth, localDate } from '../lib/dates';
-import { KIND_COUNT_WORDS, KIND_TAB_LABELS } from '../lib/entry-kinds';
+import { ENTRY_KIND_LABELS, KIND_COUNT_WORDS, KIND_TAB_LABELS } from '../lib/entry-kinds';
 import {
   filterJournal,
   journalTabs,
@@ -154,7 +153,7 @@ function EntryRow({
   // An unknown kind falls back to the raw value: an entry written by a newer
   // version should still say what it is rather than losing the field.
   const meta = [
-    KIND_LABELS[entry.kind] ?? entry.kind,
+    ENTRY_KIND_LABELS[entry.kind] ?? entry.kind,
     formatDay(entry.date),
     entry.speaker,
     entry.place,
@@ -705,7 +704,7 @@ export default function TimelineView() {
                         <span className="mt-1 block text-sm text-ink-soft">
                           Unfinished
                           {draft.form?.kind
-                            ? ` · ${KIND_LABELS[draft.form.kind as Entry['kind']] ?? draft.form.kind}`
+                            ? ` · ${ENTRY_KIND_LABELS[draft.form.kind as Entry['kind']] ?? draft.form.kind}`
                             : ''}
                         </span>
                       </Link>
