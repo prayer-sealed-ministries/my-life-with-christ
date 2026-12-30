@@ -367,4 +367,37 @@ input[type='week'] {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
+
+  /**
+   * The strip behind the clock and the battery, filled in.
+   *
+   * `.safe-top` keeps a header's own content clear of the status bar, which is
+   * right — but only for as long as that header is on screen. The shell's
+   * header scrolls away with the page, and `viewport-fit=cover` means the
+   * webview genuinely extends under the status bar, so whatever scrolled up
+   * into that strip was drawn there: notes passing behind the clock, a heading
+   * cut by the battery. Every screen that scrolls had it, not only the sermon
+   * note.
+   *
+   * An opaque band in the app's own colour, pinned over that strip, settles it
+   * for all of them at once and changes no layout: the header still sits below
+   * the inset because of its own padding, and this simply hides anything that
+   * scrolls behind it.
+   *
+   * `pointer-events: none` because nothing here is for tapping — the strip
+   * belongs to the system, and a band that swallowed touches would recreate
+   * the unreachable-button fault that `.safe-top` was written for.
+   *
+   * Zero height on any device without a status-bar inset, so the web edition
+   * and the emulator are untouched.
+   */
+  .safe-top-scrim {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 40;
+    pointer-events: none;
+    background-color: var(--color-app, canvas);
+  }
 }
