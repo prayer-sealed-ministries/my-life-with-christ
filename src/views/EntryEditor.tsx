@@ -2649,8 +2649,16 @@ export default function EntryEditor({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-serif text-2xl font-semibold">{heading}</h1>
+            {/* The invitation fits what the reader came to write. "Write the
+                notes now" above an empty prayer is the same mistake as "What
+                was taught" under it — the app describing a sermon to somebody
+                who did not come to write one. */}
             <p className="measure mt-1 text-sm text-ink-soft">
-              Write the notes now. Everything else can wait, or stay empty.
+              {mainBox === 'prayer'
+                ? 'Write the prayer now. Everything else can wait, or stay empty.'
+                : mainBox === 'reflection'
+                  ? 'Write the reflection now. Everything else can wait, or stay empty.'
+                  : 'Write the notes now. Everything else can wait, or stay empty.'}
             </p>
           </div>
           {/* Not the Fullscreen API, deliberately. This hides the application's
@@ -3287,7 +3295,14 @@ export default function EntryEditor({
 
         {!canSave ? (
           <p id={reasonId} className="text-sm text-ink-soft">
-            Nothing to save yet — write a note, a reflection, or a title first.
+            {/* Names this kind's own box first. A prayer that said "write a
+                note" was telling the reader to do something the sheet in
+                front of them does not offer. */}
+            {mainBox === 'prayer'
+              ? 'Nothing to save yet — write your prayer, or a title first.'
+              : mainBox === 'reflection'
+                ? 'Nothing to save yet — write your reflection, or a title first.'
+                : 'Nothing to save yet — write a note, a reflection, or a title first.'}
           </p>
         ) : null}
 
