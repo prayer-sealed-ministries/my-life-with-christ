@@ -2230,7 +2230,7 @@ export default function EntryEditor({
           aria-describedby={descendantsHintId}
           className="size-5 shrink-0 rounded border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2"
         />
-        <span>Set this entry aside for those who come after me</span>
+        <span>Set this entry aside for those who come after me.</span>
       </label>
       <p id={descendantsHintId} className="measure ml-8 text-xs leading-relaxed text-ink-muted">
         Everything is exported either way. Entries set aside also come first in the book, under

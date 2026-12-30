@@ -149,7 +149,7 @@ describe('setting an entry aside says what it does', () => {
     mount('prayer');
     await ready('Prayer');
 
-    const box = screen.getByLabelText('Set this entry aside for those who come after me');
+    const box = screen.getByLabelText('Set this entry aside for those who come after me.');
     expect(box).toBeTruthy();
 
     // The explanation is attached to the control, not merely near it.
@@ -172,7 +172,7 @@ describe('setting an entry aside says what it does', () => {
   it('still stores a plain boolean, unchanged', async () => {
     mount('prayer');
     fireEvent.change(await ready('Prayer'), { target: { value: 'Keep this one.' } });
-    fireEvent.click(screen.getByLabelText('Set this entry aside for those who come after me'));
+    fireEvent.click(screen.getByLabelText('Set this entry aside for those who come after me.'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {

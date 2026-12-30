@@ -26,9 +26,10 @@ export default function HelpView() {
           Getting started
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
-          Start writing before you do anything else. <strong>New sermon note</strong> on the home
-          page opens an empty entry with today&rsquo;s date — you can add the passage, the
-          speaker and everything else afterwards, or never. Nothing else needs setting up.
+          Start writing before you do anything else. <strong>Start writing</strong> on the home
+          page asks one question — sermon notes, a reflection or a prayer — and then opens an
+          empty entry with today&rsquo;s date. You can add the passage, the speaker and
+          everything else afterwards, or never. Nothing else needs setting up.
         </p>
       </section>
 
@@ -78,8 +79,9 @@ export default function HelpView() {
         <p className="measure text-sm leading-relaxed text-ink-soft">
           Your writing is saved locally as you type, so an interruption does not erase your
           draft. If the phone locks, a call comes in, or the app closes before you press
-          <strong>Save</strong>, your words are still here when you come back — look for
-          <strong> Continue writing</strong> on the home page.
+          <strong>Save</strong>, your words are still here when you come back — look for the
+          card marked <strong>Draft</strong> on the home page, or the <strong>Drafts</strong>
+          tab in My Journal.
         </p>
         {/*
           Three words that sound alike and mean different things. Worth ten
