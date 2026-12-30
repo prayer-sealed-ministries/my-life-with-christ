@@ -726,7 +726,18 @@ export default function EntryEditor({
   const focusKindId = useId();
   const providedId = useId();
 
-  const notesBoxRef = useRef<HTMLDivElement>(null);
+  /**
+   * The box this kind is about, whichever one that is.
+   *
+   * Fast capture and focus mode both put the cursor in "the writing surface",
+   * and until 2026-12-30 both read that as the NOTES box — which a prayer and
+   * a reflection do not render. The cursor landed on the shell's heading
+   * wrapper instead, so the one rule the owner stated about a prayer ("the
+   * main box, cursor here") was the one thing the sheet did not do. Measured
+   * on the built app: `document.activeElement` was BODY on a new prayer and
+   * the heading wrapper on a new reflection.
+   */
+  const mainBoxRef = useRef<HTMLDivElement>(null);
   /** The control that turns focus mode on; where focus goes when it turns off. */
   const focusToggleRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -1248,7 +1259,7 @@ export default function EntryEditor({
     };
   }, [ready, detailsOpen, storage]);
 
-  // Fast capture: the cursor belongs in the notes box the moment the form opens.
+  // Fast capture: the cursor belongs in this kind's own box the moment the form opens.
   //
   // The shell moves focus to the page heading after every navigation and its
   // effect runs after this one, so the claim is deferred a frame to land after
@@ -1285,7 +1296,7 @@ export default function EntryEditor({
       // this the default wins any moment the intent's control has not mounted
       // yet, because focus is on <body> and that reads as "free".
       if (focusIntent.current) return;
-      const textarea = notesBoxRef.current?.querySelector('textarea');
+      const textarea = mainBoxRef.current?.querySelector('textarea');
       if (!textarea) return;
       const shellTarget = document.querySelector('main [tabindex="-1"]');
       if (
@@ -1347,7 +1358,7 @@ export default function EntryEditor({
    * to write" and the thing holding focus is the button they pressed.
    */
   const openFocus = useCallback(() => {
-    claimFocus(() => notesBoxRef.current?.querySelector('textarea'));
+    claimFocus(() => mainBoxRef.current?.querySelector('textarea'));
     enterFocus();
   }, [claimFocus, enterFocus]);
 
@@ -1960,7 +1971,7 @@ export default function EntryEditor({
             <p>It may have been deleted on this device.</p>
             <p className="mt-2">
               <Link to={{ name: 'timeline' }} className="underline focus-visible:outline-2">
-                Back to my journey
+                Back to My Journal
               </Link>
             </p>
           </EmptyState>
@@ -2102,7 +2113,7 @@ export default function EntryEditor({
     asking about a sermon somebody did not come to write about.
   */
   const notesBox = (
-    <div ref={notesBoxRef}>
+    <div ref={mainBox === 'notes' ? mainBoxRef : undefined}>
       <MarkdownEditor
         label="Notes"
         hint={form.kind === 'sermon' ? 'What was taught' : 'Anything else worth keeping'}
@@ -2119,7 +2130,7 @@ export default function EntryEditor({
   // What separates reflection from notes is the label and its helper, which
   // say it plainly where a rule or a tinted box only gestured at it.
   const reflectionBox = (
-    <div>
+    <div ref={mainBox === 'reflection' ? mainBoxRef : undefined}>
       <MarkdownEditor
         label="Reflection"
         hint="What it meant to me"
@@ -2131,13 +2142,40 @@ export default function EntryEditor({
   );
 
   const prayerBox = (
-    <TextArea
-      label="Prayer"
-      hint="What you asked, or what you want to keep praying."
-      rows={mainBox === 'prayer' ? 8 : 4}
-      value={form.prayer}
-      onChange={(event) => update('prayer', event.target.value)}
-    />
+    /* A plain wrapper, for the ref alone: the cursor claim finds its textarea
+       by looking inside the main box, and a prayer's box has to be findable
+       the same way the notes box is. */
+    <div ref={mainBox === 'prayer' ? mainBoxRef : undefined}>
+      <TextArea
+        label="Prayer"
+        hint="What you asked, or what you want to keep praying."
+        rows={mainBox === 'prayer' ? 8 : 4}
+        value={form.prayer}
+        onChange={(event) => update('prayer', event.target.value)}
+      />
+    </div>
+  );
+
+  /*
+    The quiet way in, on a kind that is not a sermon.
+
+    Offering a prominent import above an empty prayer is the app guessing
+    wrong about what somebody came to do, in the largest control on the
+    screen — but the unusual case is real, and a person who does have a file
+    for a reflection should not have to change the kind of their entry to
+    reach it. One quiet line, neutrally worded, because on those kinds the
+    material may have nothing to do with a church.
+
+    On a prayer or a reflection it waits behind "Add more" with everything
+    else: the owner's rule of 2026-12-30 lists what those two kinds show, and
+    an import button is not on the list.
+  */
+  const quietImport = (
+    <div>
+      <Button variant="ghost" size="compact" onClick={() => setImportingNotes(true)}>
+        Import notes&hellip;
+      </Button>
+    </div>
   );
 
   const dateField = (
@@ -2911,21 +2949,8 @@ export default function EntryEditor({
               </p>
             </div>
           ) : null
-        ) : !form.sourceMaterial ? (
-          /*
-            Quiet on every other kind. Offering a prominent import above an
-            empty prayer is the app guessing wrong about what somebody came to
-            do, in the largest control on the screen — but the unusual case is
-            real, and a person who does have a file for a reflection should not
-            have to change the kind of their entry to reach it. One quiet line,
-            neutrally worded, because on those kinds the material may have
-            nothing to do with a church.
-          */
-          <div>
-            <Button variant="ghost" size="compact" onClick={() => setImportingNotes(true)}>
-              Import notes&hellip;
-            </Button>
-          </div>
+        ) : !form.sourceMaterial && !simpleKind ? (
+          quietImport
         ) : null}
 
         {/* Then the passage, then the topic — the sermon order, stated by the
@@ -3004,6 +3029,11 @@ export default function EntryEditor({
             </Button>
           </div>
         ) : null}
+
+        {/* Revealed with everything else, and below the button that revealed
+            it: a prayer's sheet is the prayer, and the file somebody may be
+            holding is a different errand. */}
+        {simpleKind && showExtras && !form.sourceMaterial ? quietImport : null}
 
         {/* Promoted out of the Details panel deliberately. The passage is not
             an optional extra — it is most of what the note is about, and behind
@@ -3288,7 +3318,7 @@ export default function EntryEditor({
             to={{ name: 'timeline' }}
             className="inline-flex min-h-11 items-center rounded-control px-4 py-2 text-sm font-medium text-ink-soft underline hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {entryId ? 'Back to my journey' : 'Cancel'}
+            {entryId ? 'Back to My Journal' : 'Cancel'}
           </Link>
 
           {/*

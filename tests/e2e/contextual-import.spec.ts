@@ -55,11 +55,39 @@ test('a sermon keeps the prominent import, with the line that explains it', asyn
   await expect(page.getByRole('button', { name: 'Import notes\u2026', exact: true })).toHaveCount(0);
 });
 
+/**
+ * Where the quiet import lives, which is not the same on every kind.
+ *
+ * The owner's rule of 2026-12-30 lists what a prayer and a reflection show on
+ * their sheet, and an import button is not on the list — so on those two it
+ * waits behind "Add more" with everything else. `reading` keeps the older
+ * sheet and keeps it on screen. Same control, same panel; one more tap.
+ */
+async function revealQuietImport(page: Page) {
+  const more = page.getByRole('button', { name: 'Add more', exact: true });
+  if (await more.count()) {
+    // Operated from the keyboard, and not only because the button has to be.
+    // Chromium decides `:focus-visible` from the last input modality, so a
+    // mouse click here would have left the page in pointer mode and the ring
+    // assertion below would fail for a reason that has nothing to do with the
+    // control being tested. Measured: outlineStyle came back "none".
+    await more.focus();
+    await page.keyboard.press('Enter');
+  }
+  return page.getByRole('button', { name: 'Import notes\u2026', exact: true });
+}
+
 for (const kind of ['reading', 'prayer', 'reflection'] as const) {
   test(`a ${kind} keeps a quiet import that is still a real target`, async ({ page }) => {
     await editor(page, `/entry/new?kind=${kind}`);
 
-    const quiet = page.getByRole('button', { name: 'Import notes\u2026', exact: true });
+    if (kind !== 'reading') {
+      await expect(
+        page.getByRole('button', { name: 'Import notes\u2026', exact: true }),
+        `a ${kind} leads with an import button`,
+      ).toHaveCount(0);
+    }
+    const quiet = await revealQuietImport(page);
     await expect(quiet).toBeVisible();
     await expect(page.getByRole('button', { name: 'Import notes', exact: true })).toHaveCount(0);
 
@@ -95,7 +123,7 @@ for (const kind of ['reading', 'prayer', 'reflection'] as const) {
 test('the quiet control does not overflow a 320px editor', async ({ page }) => {
   await editor(page, '/entry/new?kind=prayer', 320);
 
-  const quiet = page.getByRole('button', { name: 'Import notes\u2026', exact: true });
+  const quiet = await revealQuietImport(page);
   await expect(quiet).toBeVisible();
 
   const box = await quiet.boundingBox();
