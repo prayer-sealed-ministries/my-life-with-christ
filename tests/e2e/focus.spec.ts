@@ -30,7 +30,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  * would quietly drop the hardest case this test was written for.
  */
 const KINDS = [
-  { value: 'sermon', label: 'Sermon', offered: true },
+  { value: 'sermon', label: 'Sermon Notes', offered: true },
   { value: 'reading', label: 'Bible reading', offered: false },
   { value: 'prayer', label: 'Prayer', offered: true },
   { value: 'reflection', label: 'Reflection', offered: true },

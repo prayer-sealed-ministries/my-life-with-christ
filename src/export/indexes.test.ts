@@ -243,7 +243,7 @@ describe('renderIndexes', () => {
     const content = files['indexes/by-date.md'];
     // The missing file joins the run of facts rather than splitting the line
     // across two em dashes.
-    expect(content).toContain('- Orphaned — April 9 · Sermon · note file not in this archive');
+    expect(content).toContain('- Orphaned — April 9 · Sermon Notes · note file not in this archive');
     expect(noteLinks(content)).toEqual([]);
   });
 

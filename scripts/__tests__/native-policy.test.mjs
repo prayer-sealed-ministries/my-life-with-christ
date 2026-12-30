@@ -165,6 +165,25 @@ describe('the app runs from bundled assets or not at all', () => {
     expect(capacitorConfig).not.toMatch(/cleartext/);
   });
 
+  /*
+   * The Give button, and every other outward link, depends on this.
+   *
+   * Capacitor hands a URL whose host or scheme differs from the app's to
+   * `Intent.ACTION_VIEW` on Android and to `UIApplication.open` on iOS, and
+   * refuses to load it in the webview — unless the host matches
+   * `allowNavigation`, which turns it into an in-app page the app must fetch
+   * itself. On Android that would need the INTERNET permission this build
+   * deliberately removes, so the link would simply fail; on iOS it would make
+   * the app a browser pointed at a payment page, which is the thing Apple
+   * 3.2.1(vi) and Google Play's Payments policy both forbid.
+   *
+   * Verified in `node_modules/@capacitor/android/.../Bridge.java`, where the
+   * off-origin branch builds the intent and returns true.
+   */
+  it('allows no in-app navigation to another origin, so outward links stay outward', () => {
+    expect(capacitorConfig).not.toMatch(/allowNavigation/);
+  });
+
   it('points no committed native config at any remote origin', () => {
     const suspects = [
       'capacitor.config.ts',

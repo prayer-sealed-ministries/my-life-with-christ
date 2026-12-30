@@ -17,7 +17,7 @@ import { ENTRY_KINDS } from '../lib/entry-kinds';
 import { describeProvenance } from '../lib/provided-notes';
 import type { Entry, EntryAnchor, EntryKind } from '../types';
 import type { ExportContext } from './context';
-import { KIND_LABELS, csvCell } from './context';
+import { KIND_COUNT_WORDS, KIND_LABELS, csvCell } from './context';
 import { refToString } from '../lib/bible';
 import { attributionText } from '../lib/attribution';
 
@@ -361,9 +361,13 @@ function describeContents(ctx: ExportContext, dates: string[], count: number): s
   const counts = new Map<EntryKind, number>();
   for (const entry of ctx.entries) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
 
-  const kinds = (Object.keys(KIND_LABELS) as EntryKind[])
+  const kinds = (Object.keys(KIND_COUNT_WORDS) as EntryKind[])
     .filter((kind) => (counts.get(kind) ?? 0) > 0)
-    .map((kind) => plural(counts.get(kind) ?? 0, KIND_LABELS[kind].toLowerCase()));
+    // Counting words, not type names: appending an "s" to a label that already
+    // ends in one gives "7 sermon notess".
+    .map((kind) =>
+      plural(counts.get(kind) ?? 0, KIND_COUNT_WORDS[kind].one, KIND_COUNT_WORDS[kind].many),
+    );
 
   return `It holds ${plural(count, 'entry', 'entries')}${span}: ${joinList(kinds)}.`;
 }

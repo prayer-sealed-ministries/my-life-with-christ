@@ -114,13 +114,16 @@ export function buildNoteFilenames(entries: Entry[]): Map<string, string> {
 }
 
 /** Human label for an entry kind, used in headings and indexes. */
+export { KIND_COUNT_WORDS } from '../lib/entry-kinds';
+
 export const KIND_LABELS: Record<EntryKind, string> = {
-  sermon: 'Sermon',
+  sermon: 'Sermon Notes',
   reading: 'Reading',
   prayer: 'Prayer',
   reflection: 'Reflection',
   letter: 'Letter',
 };
+
 
 /** Escape a value for YAML front matter, quoting only when necessary. */
 export function yamlString(value: string): string {

@@ -82,7 +82,7 @@ describe('the tabs', () => {
     const names = within(filters())
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
-    expect(names).toEqual(['All (3)', 'Sermon (2)', 'Prayer (1)']);
+    expect(names).toEqual(['All (3)', 'Sermon Notes (2)', 'Prayer (1)']);
     examinedAtLeast(names.length, 3, 'filters offered');
   });
 
@@ -193,7 +193,9 @@ describe('nothing matching is not nothing written', () => {
     await screen.findByText('Nothing here matches');
     // "None of 0" reads as an empty journal. The number has to be the number
     // the chosen filter actually holds.
-    expect(document.body.textContent).toContain('None of your 1 sermon entry matches those words.');
+    expect(document.body.textContent).toContain(
+      'None of your 1 sermon note matches those words.',
+    );
   });
 
   it('still says nothing written when nothing is written', async () => {

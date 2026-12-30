@@ -316,7 +316,7 @@ describe('PassageView — entries already written here', () => {
 
     const link = await screen.findByRole('link', { name: 'Sunday morning' });
     expect(link).toHaveAttribute('href', `#/entry/${entry.id}`);
-    expect(screen.getByText('Sermon')).toBeInTheDocument();
+    expect(screen.getByText('Sermon Notes')).toBeInTheDocument();
     expect(screen.getByText('Rico Tice')).toBeInTheDocument();
     expect(screen.getByText('All Souls, London')).toBeInTheDocument();
     expect(container.querySelector('time')).toHaveAttribute('datetime', '2026-09-13');

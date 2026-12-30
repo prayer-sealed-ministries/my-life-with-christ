@@ -202,7 +202,7 @@ describe('what a moment shows', () => {
     );
     const card = (await screen.findByText('Abiding in Christ')).closest('article') as HTMLElement;
 
-    expect(within(card).getByText('Sermon')).toBeInTheDocument();
+    expect(within(card).getByText('Sermon Notes')).toBeInTheDocument();
     expect(within(card).getByText('John 15:5')).toBeInTheDocument();
     expect(within(card).getByText('Rev. Dana Okonkwo')).toBeInTheDocument();
     // Their reflection, not the notes: this page asks what it meant to them.

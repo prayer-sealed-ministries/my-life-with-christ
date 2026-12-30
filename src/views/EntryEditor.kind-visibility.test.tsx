@@ -3,9 +3,9 @@
  *
  * A sermon is the one kind somebody arrives at holding a piece of paper, so the
  * way to bring a handout in is a real button with a line explaining what it
- * takes. A prayer is not. Offering "Import church notes" above an empty prayer
- * is the app guessing wrong about what somebody sat down to do, in the largest
- * control on the screen.
+ * takes. A prayer is not. Offering that above an empty prayer is the app
+ * guessing wrong about what somebody sat down to do, in the largest control on
+ * the screen.
  *
  * The capability is not removed from the other kinds — somebody may genuinely
  * have a file for a reading — but it becomes one quiet, neutrally worded line,
@@ -53,11 +53,19 @@ function renderApp() {
 const notesBox = () => screen.findByLabelText('Notes', { exact: true });
 const kindField = () => screen.getByLabelText('Kind', { exact: true }) as HTMLSelectElement;
 
-/** The loud way in: a real button, with a line saying what it takes. */
-const prominentImport = () => screen.queryByRole('button', { name: 'Import church notes' });
+/*
+  Both ways in say "Import notes" now — the longer label did not fit beside
+  "Scan notes" on a phone. What still separates them is the ellipsis the quiet
+  one carries, which is the ordinary convention for an action that opens
+  something rather than doing it, and Testing Library matches an accessible
+  name in full, so the two queries cannot catch each other.
+*/
+
+/** The loud way in: a real button in the row, with a line saying what it takes. */
+const prominentImport = () => screen.queryByRole('button', { name: 'Import notes' });
 
 /** The quiet way in, for the kinds a handout is unusual on. */
-const quietImport = () => screen.queryByRole('button', { name: /^Import notes/ });
+const quietImport = () => screen.queryByRole('button', { name: 'Import notes\u2026' });
 
 const providedNotesHeading = () =>
   screen.queryByRole('heading', { name: 'Provided notes', level: 2 }) ??
@@ -268,15 +276,18 @@ describe('the panel is framed the way the way in was', () => {
    * not, which leaves the reader worse off than before — told, in the largest
    * text on the panel, that they have pressed something they have not.
    */
-  const panelHeading = () =>
-    screen.getByRole('heading', { name: /^Import (church )?notes$/, level: 2 });
+  const panelHeading = () => screen.getByRole('heading', { name: 'Import notes', level: 2 });
 
-  it('a sermon still says church, because there it is true and useful', async () => {
+  it('a sermon still says church in the words under the heading', async () => {
     await open('#/entry/new?kind=sermon');
     fireEvent.click(prominentImport()!);
 
     await screen.findByLabelText('Sermon notes file');
-    expect(panelHeading().textContent).toBe('Import church notes');
+    // The heading matches the button that was pressed — which is the rule this
+    // block exists for, and it now holds on both paths because both buttons
+    // say the same thing. The church framing moved down a line, to the
+    // sentence under it, where it is still true and still useful.
+    expect(panelHeading().textContent).toBe('Import notes');
     expect(screen.getByText(/Notes your church handed out/)).toBeInTheDocument();
   });
 

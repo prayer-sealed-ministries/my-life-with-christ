@@ -13,7 +13,7 @@
  * remounts the editor, and reads the kind back out of storage afterwards.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import App from '../App';
@@ -203,17 +203,21 @@ describe('an entry that already exists', () => {
     await notesBox();
 
     expect(kindField().value).toBe('sermon');
-    expect(ENTRY_KIND_LABELS.sermon).toBe('Sermon');
+    expect(ENTRY_KIND_LABELS.sermon).toBe('Sermon Notes');
 
     // The one that actually distinguishes a resolved kind from an unresolved
-    // one: a sermon gets the prominent church-note import, and every other kind
-    // gets the quiet neutral route. A control reading "Sermon" above the quiet
-    // control is the editor disagreeing with itself.
+    // one: a sermon gets the prominent import in the row, and every other kind
+    // gets the quiet neutral route. A control reading "Sermon Notes" above the
+    // quiet one is the editor disagreeing with itself.
+    //
+    // Both say "Import notes" since the label was shortened to fit beside
+    // "Scan notes"; the ellipsis is what tells them apart, and Testing Library
+    // matches an accessible name in full.
     expect(
-      screen.getByRole('button', { name: 'Import church notes' }),
-      'the control said Sermon and the editor behaved as something else',
+      screen.getByRole('button', { name: 'Import notes' }),
+      'the control said Sermon Notes and the editor behaved as something else',
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Import notes/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import notes\u2026' })).toBeNull();
 
     // The words are untouched, which is the part that would actually be a loss.
     expect(screen.getByLabelText('Notes', { exact: true })).toHaveValue(
@@ -317,10 +321,15 @@ describe('the way in', () => {
     localStorage.setItem('journey:intro', 'closed');
     renderApp();
 
-    const prayer = await screen.findByRole('link', { name: /^Prayer/ });
+    // Scoped to the page, not the whole document: the footer now names
+    // "Prayer Sealed Ministries, Inc." and a /^Prayer/ search over everything
+    // found the ministry before the card.
+    const page = within(await screen.findByRole('main'));
+
+    const prayer = await page.findByRole('link', { name: /^Prayer/ });
     expect(prayer.getAttribute('href')).toBe('#/entry/new?kind=prayer');
 
-    const reflection = screen.getByRole('link', { name: /^Reflection/ });
+    const reflection = page.getByRole('link', { name: /^Reflection/ });
     expect(reflection.getAttribute('href')).toBe('#/entry/new?kind=reflection');
 
     // And following it really does land on a prayer.

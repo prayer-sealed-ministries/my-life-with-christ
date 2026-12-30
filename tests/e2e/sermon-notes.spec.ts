@@ -49,7 +49,7 @@ async function newEntry(page: Page, width = 390) {
 }
 
 async function choose(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Import church notes' }).click();
+  await page.getByRole('button', { name: 'Import notes', exact: true }).click();
   await page.getByLabel('Sermon notes file').setInputFiles(file(name));
 }
 
@@ -231,7 +231,7 @@ test.describe('C — a PDF, and what survives an export and a restore', () => {
 test.describe('D — changing your mind', () => {
   test('creates nothing when the import is cancelled', async ({ page }) => {
     await newEntry(page);
-    await page.getByRole('button', { name: 'Import church notes' }).click();
+    await page.getByRole('button', { name: 'Import notes', exact: true }).click();
     await expect(page.getByLabel('Sermon notes file')).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel' }).click();

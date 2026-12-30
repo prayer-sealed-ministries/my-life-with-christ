@@ -2759,8 +2759,15 @@ export default function EntryEditor({
             <div>
               <ActionRow>
                 {!form.sourceMaterial ? (
+                  /* "Import notes", not "Import church notes".
+
+                     Measured: the longer label needed 168px of a 169px column
+                     at 390px, so the row stacked on a phone rather than
+                     putting the two ways in side by side — which is what the
+                     arrangement is for. The line underneath still says whose
+                     notes they are. */
                   <Button className="w-full" onClick={() => setImportingNotes(true)}>
-                    Import church notes
+                    Import notes
                   </Button>
                 ) : null}
                 {scanner.supported ? (
@@ -2780,7 +2787,7 @@ export default function EntryEditor({
           ) : null
         ) : !form.sourceMaterial ? (
           /*
-            Quiet on every other kind. Offering "Import church notes" above an
+            Quiet on every other kind. Offering a prominent import above an
             empty prayer is the app guessing wrong about what somebody came to
             do, in the largest control on the screen — but the unusual case is
             real, and a person who does have a file for a reflection should not
