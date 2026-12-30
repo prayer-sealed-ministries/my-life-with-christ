@@ -520,7 +520,13 @@ describe('EntryEditor — the passage controls are not hidden', () => {
     would pass just as well if the topic had been promoted on every kind, which
     is the change the owner did not ask for.
   */
-  it('puts the topic beside the passage on a sermon, and leaves it folded elsewhere', async () => {
+  it('puts the topic on the sheet, on every kind a reader can choose', async () => {
+    /*
+      It used to be a sermon-only promotion. The owner's rule of 2026-12-30 is
+      that filing an entry under what it is about is part of writing it on
+      every kind — so the topic is never inside a closed section, whatever the
+      kind says.
+    */
     const sermon = setup(<EntryEditor />);
     await notesBox();
     expect(
@@ -529,12 +535,12 @@ describe('EntryEditor — the passage controls are not hidden', () => {
     ).toBe(false);
     cleanup();
 
-    const reflection = setup(<EntryEditor kindParam="reflection" />);
-    await notesBox();
+    setup(<EntryEditor kindParam="reflection" />);
+    await screen.findByLabelText('Reflection', { exact: true });
     expect(
-      reflection.container.querySelector('details')!.contains(screen.getByLabelText('Add a topic')),
-      'a reflection moved its topic out of Details, which was not asked for',
-    ).toBe(true);
+      screen.getByLabelText('Add a topic').closest('details'),
+      'a reflection hides the topic inside a disclosure',
+    ).toBeNull();
   });
 });
 

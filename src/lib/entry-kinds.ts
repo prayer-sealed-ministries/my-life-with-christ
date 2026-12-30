@@ -88,6 +88,22 @@ export function kindChoices(current?: EntryKind | null): readonly EntryKind[] {
 }
 
 /**
+ * The same kinds, as the name of a collection.
+ *
+ * A tab gathers things, so it is plural: "Prayers", not "Prayer". The label
+ * above is the name of one entry's type and reads wrong over a list, and the
+ * counting words below are for sentences — three jobs that looked like one
+ * until a tab strip needed all three.
+ */
+export const KIND_TAB_LABELS: Record<EntryKind, string> = {
+  sermon: 'Sermon Notes',
+  reading: 'Bible readings',
+  prayer: 'Prayers',
+  reflection: 'Reflections',
+  letter: 'Letters',
+};
+
+/**
  * The words shown for each kind where there is room for the full name.
  *
  * "Sermon Notes" rather than "Sermon", by the owner's decision on 2026-12-30:

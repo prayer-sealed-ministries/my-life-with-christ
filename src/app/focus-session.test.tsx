@@ -201,8 +201,11 @@ describe('a new Fast Capture never inherits focus mode', () => {
   it('B — from another kind of unfinished writing, whose draft survives', async () => {
     window.location.hash = '#/entry/new?kind=prayer';
     renderApp();
-    await notes();
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'For my daughter.' } });
+    // A prayer leads with its own box; Notes waits behind "Add more".
+    await screen.findByLabelText('Prayer', { exact: true });
+    fireEvent.change(screen.getByLabelText('Prayer', { exact: true }), {
+      target: { value: 'For my daughter.' },
+    });
     await enterFocusMode();
     await waitFor(async () => expect((await db.listDrafts()).length).toBe(1));
 
@@ -214,7 +217,8 @@ describe('a new Fast Capture never inherits focus mode', () => {
     // And the prayer is still there, exactly as written.
     const [draft] = await db.listDrafts();
     expect(draft.form.kind).toBe('prayer');
-    expect(draft.form.notes).toBe('For my daughter.');
+    // Written into the prayer's own box, which is where a prayer's words go.
+    expect(draft.form.prayer).toBe('For my daughter.');
   });
 
   it.each([
@@ -259,8 +263,11 @@ describe('a new Fast Capture never inherits focus mode', () => {
      */
     window.location.hash = '#/entry/new?kind=prayer';
     renderApp();
-    await notes();
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Half a prayer.' } });
+    // A prayer leads with its own box; Notes waits behind "Add more".
+    await screen.findByLabelText('Prayer', { exact: true });
+    fireEvent.change(screen.getByLabelText('Prayer', { exact: true }), {
+      target: { value: 'Half a prayer.' },
+    });
     await waitFor(async () => expect((await db.listDrafts()).length).toBe(1));
     const [draft] = await db.listDrafts();
 
@@ -268,7 +275,7 @@ describe('a new Fast Capture never inherits focus mode', () => {
     const entry = await db.createEntry({ title: 'Sunday', notes: 'The original notes.' });
     window.location.replace(`#/entry/${entry.id}`);
     await waitFor(() =>
-      expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe(
+      expect((screen.getByLabelText('Notes', { exact: true }) as HTMLTextAreaElement).value).toBe(
         'The original notes.',
       ),
     );
@@ -280,7 +287,9 @@ describe('a new Fast Capture never inherits focus mode', () => {
     // the editor is a spinner with no focus bar, and asserting "not focused"
     // there would pass without testing anything.
     await waitFor(() =>
-      expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Half a prayer.'),
+      expect(
+        (screen.getByLabelText('Prayer', { exact: true }) as HTMLTextAreaElement).value,
+      ).toBe('Half a prayer.'),
     );
     expect(
       inFocusMode(),

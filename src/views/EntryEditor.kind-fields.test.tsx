@@ -45,12 +45,30 @@ function mount(props: { entryId?: string; kindParam?: 'prayer' | 'reflection' } 
   );
 }
 
-const ready = () => waitFor(() => expect(screen.getByLabelText('Notes')).toBeTruthy());
+/*
+  The editor is ready when the box this kind leads with is there. A prayer has
+  no Notes box at all now, and a reflection leads with its own.
+*/
+const ready = async () => {
+  const kind = (await screen.findByLabelText('Kind', { exact: true })) as HTMLSelectElement;
+  const label =
+    kind.value === 'prayer' ? 'Prayer' : kind.value === 'reflection' ? 'Reflection' : 'Notes';
+  await waitFor(() => expect(screen.getByLabelText(label, { exact: true })).toBeTruthy());
+};
 const kindField = () => screen.getByLabelText('Kind') as HTMLSelectElement;
 const options = () => [...kindField().options].map((option) => option.value);
+/**
+ * Reveal the fields a simple kind folds away.
+ *
+ * On a sermon that is the Details disclosure. On a prayer or a reflection the
+ * disclosure is not rendered at all until "Add more" is pressed, so the button
+ * comes first and the disclosure after it.
+ */
 const openDetails = (container: HTMLElement) => {
-  const details = container.querySelector('details')!;
-  fireEvent.click(details.querySelector('summary')!);
+  const more = screen.queryByRole('button', { name: 'Add more' });
+  if (more) fireEvent.click(more);
+  const details = container.querySelector('details');
+  if (details && !details.open) fireEvent.click(details.querySelector('summary')!);
   return details;
 };
 
@@ -125,11 +143,26 @@ describe('speaker and series belong to a sermon', () => {
     expect(sermon.container.querySelector('summary')!.textContent).toContain('speaker');
     cleanup();
 
+    /*
+      A prayer has no panel to describe until it is asked for.
+
+      The disclosure is not rendered at all on a prayer or a reflection — the
+      date, the passage, the topics and "set this aside" are on the sheet, and
+      everything else waits behind "Add more". A summary listing fields that
+      are not there was the thing this test was written to prevent; the
+      strongest form of that now is that there is nothing to list.
+    */
     const prayer = mount({ kindParam: 'prayer' });
     await ready();
+    expect(prayer.container.querySelector('details'), 'a prayer opens with a panel').toBeNull();
+    expect(screen.getByRole('button', { name: 'Add more' })).toBeTruthy();
+
+    // And once asked for, it describes what it holds — without the date,
+    // which is on the sheet above it.
+    fireEvent.click(screen.getByRole('button', { name: 'Add more' }));
     const summary = prayer.container.querySelector('summary')!.textContent ?? '';
     expect(summary, 'the panel advertises a field it no longer holds').not.toContain('speaker');
-    expect(summary).toContain('Date, place');
+    expect(summary).toContain('place');
   });
 });
 

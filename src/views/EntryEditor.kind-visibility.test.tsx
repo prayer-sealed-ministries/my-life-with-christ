@@ -50,7 +50,20 @@ function renderApp() {
   );
 }
 
-const notesBox = () => screen.findByLabelText('Notes', { exact: true });
+
+/**
+ * The box this kind leads with.
+ *
+ * A prayer has no Notes box and a reflection leads with its own, so "find the
+ * Notes box" stopped meaning "the editor is ready".
+ */
+async function writingBox() {
+  const kind = (await screen.findByLabelText('Kind', { exact: true })) as HTMLSelectElement;
+  const label =
+    kind.value === 'prayer' ? 'Prayer' : kind.value === 'reflection' ? 'Reflection' : 'Notes';
+  return screen.findByLabelText(label, { exact: true });
+}
+
 const kindField = () => screen.getByLabelText('Kind', { exact: true }) as HTMLSelectElement;
 
 /*
@@ -74,7 +87,7 @@ const providedNotesHeading = () =>
 async function open(hash: string) {
   window.location.hash = hash;
   renderApp();
-  await notesBox();
+  await writingBox();
 }
 
 beforeEach(async () => {

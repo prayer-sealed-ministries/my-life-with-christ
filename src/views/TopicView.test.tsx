@@ -188,7 +188,8 @@ describe('TopicView', () => {
     expect(await screen.findByText(`Topic: ${topic.name}`)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Written from a topic' } });
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'What was said.' } });
+    // Started from a topic, so it opens as a Reflection and leads with that box.
+    fireEvent.change(screen.getByLabelText('Reflection'), { target: { value: 'What was said.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     let saved: Entry[] = [];

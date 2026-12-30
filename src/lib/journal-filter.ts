@@ -14,8 +14,48 @@ import { ENTRY_KINDS } from './entry-kinds';
 import { matchedOnlyInProvided, ownText, providedText } from './provided-notes';
 import type { Entry, EntryKind } from '../types';
 
-/** The tab a reader is on: a kind, or everything. */
-export type JournalTab = EntryKind | 'all';
+/** The tab a reader is on: a kind, everything, or the unfinished. */
+export type JournalTab = EntryKind | 'all' | 'drafts';
+
+/**
+ * The order the list is in.
+ *
+ * Newest first is the default and stays the default: the entry somebody wants
+ * next is almost always the one they just made. The other two exist because
+ * the companion has them and one journal is written in both — and because
+ * "oldest first" is the order the exported book reads in, so somebody checking
+ * their own story against it should be able to see it that way here.
+ */
+export type JournalSort = 'newest' | 'oldest' | 'title';
+
+export const JOURNAL_SORTS: Array<{ value: JournalSort; label: string }> = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'title', label: 'By title' },
+];
+
+/**
+ * Sort a list that is already newest-first.
+ *
+ * `listEntries` hands back newest first, with its own tie-break; this never
+ * re-derives that. "Oldest" is the reverse of what arrived rather than a
+ * second comparator, so the two can never disagree about two entries on the
+ * same day — which is exactly where a re-derived tie-break drifts.
+ */
+export function sortJournal(entries: Entry[], sort: JournalSort): Entry[] {
+  if (sort === 'newest') return entries;
+  if (sort === 'oldest') return [...entries].reverse();
+  return [...entries].sort((a, b) => {
+    const left = (a.title || '').trim();
+    const right = (b.title || '').trim();
+    // Untitled entries keep their date order rather than clumping at the top:
+    // an empty string sorts before everything, which would bury them.
+    if (!left && !right) return 0;
+    if (!left) return 1;
+    if (!right) return -1;
+    return left.localeCompare(right, undefined, { sensitivity: 'base' });
+  });
+}
 
 export interface JournalTabCount {
   tab: JournalTab;
@@ -39,7 +79,7 @@ export interface JournalTabCount {
  * Canonical order, not frequency. A list that reorders itself as you write is
  * a list you have to read every time.
  */
-export function journalTabs(entries: Entry[]): JournalTabCount[] {
+export function journalTabs(entries: Entry[], draftCount = 0): JournalTabCount[] {
   const counts = new Map<EntryKind, number>();
   for (const entry of entries) {
     counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
@@ -50,6 +90,11 @@ export function journalTabs(entries: Entry[]): JournalTabCount[] {
       tab: kind as JournalTab,
       count: counts.get(kind) ?? 0,
     })),
+    // Unfinished writing is still writing. Always offered, even at zero, so
+    // the strip does not move under a reader's finger when the last draft is
+    // finished — and so somebody who left something half-written knows where
+    // it went.
+    { tab: 'drafts' as const, count: draftCount },
   ];
 }
 
@@ -78,7 +123,8 @@ export const MIN_QUERY = 2;
  * describes.
  */
 export function filterJournal(entries: Entry[], tab: JournalTab, query: string): JournalMatches {
-  const inTab = tab === 'all' ? entries : entries.filter((entry) => entry.kind === tab);
+  const inTab =
+    tab === 'all' || tab === 'drafts' ? entries : entries.filter((entry) => entry.kind === tab);
   const needle = query.trim().toLowerCase();
   if (needle.length < MIN_QUERY) {
     return { entries: inTab, providedOnly: new Set(), inTab: inTab.length };
