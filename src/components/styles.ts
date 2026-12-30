@@ -95,24 +95,35 @@ export function cardClasses({
  * about the rule.
  *
  * 17ch was measured against the longest label this row once held, "Import
- * church notes", which needed 16.64ch of the row's own font. That label has
- * since been shortened to "Import notes" — precisely because 17ch did not fit
- * twice on a phone — and the floor is deliberately left where it is: it is the
- * width at which two labels stop fitting, and the shorter ones now clear it
- * with room. `tests/e2e/sermon-layout.spec.ts` re-measures at four widths and
- * at 200% text, and fails if a label ever wraps.
+ * church notes", which needed 16.64ch of the row's own font. The owner
+ * shortened that label to "Import notes" on 2026-12-30 — in their words, "use
+ * 'Import notes' so both buttons fit side by side" — and the floor was left at
+ * 17ch, which quietly kept the row stacked on a phone anyway. The label was
+ * the half of the problem made of words; this is the other half.
  *
- * The decision this produced, recorded because the number is the argument: at
- * 390px the row is 350px and two columns are 169px each, and "Import church
- * notes" needed 168px of that. It fit by a pixel on one font and not at all on
- * a wider one, so the owner shortened the label rather than accept a row that
- * stacked on the device the app is mostly used on.
+ * 14ch, measured rather than guessed, on a 390px phone:
+ *
+ *   row 350px, gap 12px
+ *   "Import notes"  85px of text + 34px of padding and border = 119px
+ *   "Scan notes"    74px + 34px = 108px
+ *   the row's own font is 16px, so 119px is 11.5ch
+ *
+ * 14ch is 145px, a fifth wider than the longest label needs, and that margin
+ * is for a wider font on another machine — the mistake a `rem` floor made
+ * once already. Two columns then want 2 × 145 + 12 = 302px of the 350 a phone
+ * gives, and the columns they actually get are 169px each.
+ *
+ * At 320px the row is 280px, 302 does not fit, and it stacks — the honest
+ * answer at that width rather than two squeezed columns.
+ * `tests/e2e/sermon-layout.spec.ts` re-measures at four widths and at 200%
+ * text, and fails if a label ever wraps or if a phone stops showing the two
+ * side by side.
  *
  * `1fr` columns, so the actions are the same width whatever they are called,
  * and `auto-fit` rather than `auto-fill`, so a single action fills the row
  * instead of sitting beside an empty column.
  *
- * `min(17ch, 100%)` rather than a bare `17ch`, and this is not a detail. A
+ * `min(14ch, 100%)` rather than a bare `14ch`, and this is not a detail. A
  * minmax floor is a floor: when the container is narrower than it, the column
  * keeps the floor and overflows. At 200% text the floor is wider than a
  * phone's content column, and the row pushed itself off the side of the
@@ -120,4 +131,4 @@ export function cardClasses({
  * Capping the floor at the container's own width keeps one column that fits.
  */
 export const ACTION_ROW =
-  'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(17ch,100%),1fr))]';
+  'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(14ch,100%),1fr))]';
