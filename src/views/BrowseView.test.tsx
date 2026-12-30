@@ -16,6 +16,24 @@ function announcement(): string {
   return region?.textContent ?? '';
 }
 
+/**
+ * The books, and only the books.
+ *
+ * The page gained a link to Topics above the list on 2026-12-30 — the owner's
+ * decision moved Topics off the primary navigation and into the Bible, which
+ * is only true if it can be seen on arrival. Every assertion here is about the
+ * book list, so each one says so rather than counting every anchor on the
+ * page and happening to be right.
+ */
+function bookLinks(): HTMLElement[] {
+  // `queryAllByRole`, not `getAllByRole`: a filter that matches no book must
+  // return an empty list rather than throw, because "no book matches" is one
+  // of the states asserted below.
+  return screen
+    .queryAllByRole('link')
+    .filter((link) => (link.getAttribute('href') ?? '').startsWith('#/book/'));
+}
+
 function typeFilter(value: string) {
   fireEvent.change(screen.getByLabelText('Find a book'), { target: { value } });
 }
@@ -28,7 +46,7 @@ describe('BrowseView', () => {
   it('lists all 66 books in canonical order, each linking to its book route', () => {
     render(<BrowseView />);
 
-    const links = screen.getAllByRole('link');
+    const links = bookLinks();
     expect(links).toHaveLength(canonBooks.length);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       canonBooks.map((book) => `#/book/${book.id}`),
@@ -105,7 +123,7 @@ describe('BrowseView', () => {
 
     typeFilter('john');
 
-    const links = screen.getAllByRole('link');
+    const links = bookLinks();
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/book/john',
       '#/book/1-john',
@@ -129,7 +147,7 @@ describe('BrowseView', () => {
 
     typeFilter('1sam');
 
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(bookLinks()).toHaveLength(1);
     expect(screen.getByRole('link', { name: /1 Samuel/ })).toHaveAttribute('href', '#/book/1-samuel');
     expect(announcement()).toMatch(/1 book matches/);
   });
@@ -156,8 +174,31 @@ describe('BrowseView', () => {
     // announcement has to describe what is shown, not what was typed.
     typeFilter('!!!');
 
-    expect(screen.getAllByRole('link')).toHaveLength(canonBooks.length);
+    expect(bookLinks()).toHaveLength(canonBooks.length);
     expect(announcement()).toMatch(/Showing all 66 books/);
+  });
+
+  it('offers Topics at the top, because that is where it lives now', () => {
+    render(<BrowseView />);
+
+    const topics = screen.getByRole('link', { name: /Scripture by topic/ });
+    expect(topics).toHaveAttribute('href', '#/topics');
+
+    // Above the book list, not below sixty-six rows: "inside Bible" is only
+    // true if a reader meets it on arrival.
+    const firstBook = bookLinks()[0];
+    expect(
+      topics.compareDocumentPosition(firstBook) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'the Topics link sits below the book list',
+    ).toBeTruthy();
+  });
+
+  it('keeps Topics on screen while the book list is filtered away', () => {
+    render(<BrowseView />);
+    typeFilter('zzzz');
+
+    expect(bookLinks()).toHaveLength(0);
+    expect(screen.getByRole('link', { name: /Scripture by topic/ })).toBeInTheDocument();
   });
 
   it('says so when nothing matches, and clears back to the full list', () => {
@@ -165,13 +206,13 @@ describe('BrowseView', () => {
 
     typeFilter('zzzz');
 
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(bookLinks()).toHaveLength(0);
     expect(screen.getByText(/No book matches/)).toBeInTheDocument();
     expect(announcement()).toMatch(/0 books match/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
-    expect(screen.getAllByRole('link')).toHaveLength(canonBooks.length);
+    expect(bookLinks()).toHaveLength(canonBooks.length);
     expect(announcement()).toMatch(/Showing all 66 books/);
   });
 });

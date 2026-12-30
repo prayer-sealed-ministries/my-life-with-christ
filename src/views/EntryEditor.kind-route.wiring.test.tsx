@@ -332,10 +332,16 @@ describe('focus mode, which knows nothing about kinds', () => {
 });
 
 describe('the way in', () => {
-  it('is a real link on Home, pointing at the preselected route', async () => {
+  it('is a real link on the chooser, pointing at the preselected route', async () => {
     // The wiring test for the cards themselves: a card that looked different
     // and opened the generic editor is exactly the thing this lane exists to
     // avoid, and only the href can rule it out.
+    //
+    // The cards moved on 2026-12-30. Home carried them until the owner's
+    // decision took the second set of type buttons off it; they live on the
+    // chooser now, which is where Home's one button leads. The question is
+    // unchanged — does the invitation name the kind it promises? — so the
+    // test follows them rather than being deleted with the page they left.
     window.location.hash = '#/';
     localStorage.setItem('journey:intro', 'closed');
     renderApp();
@@ -343,12 +349,17 @@ describe('the way in', () => {
     // Scoped to the page, not the whole document: the footer now names
     // "Prayer Sealed Ministries, Inc." and a /^Prayer/ search over everything
     // found the ministry before the card.
-    const page = within(await screen.findByRole('main'));
+    const home = within(await screen.findByRole('main'));
+    const start = await home.findByRole('link', { name: /Start writing/ });
+    expect(start.getAttribute('href'), 'Home no longer leads to the chooser').toBe('#/write');
 
-    const prayer = await page.findByRole('link', { name: /^Prayer/ });
+    window.location.hash = '#/write';
+    const chooser = within(await screen.findByRole('main'));
+
+    const prayer = await chooser.findByRole('link', { name: /^Prayer/ });
     expect(prayer.getAttribute('href')).toBe('#/entry/new?kind=prayer');
 
-    const reflection = page.getByRole('link', { name: /^Reflection/ });
+    const reflection = chooser.getByRole('link', { name: /^Reflection/ });
     expect(reflection.getAttribute('href')).toBe('#/entry/new?kind=reflection');
 
     // And following it really does land on a prayer.

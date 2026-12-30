@@ -21,10 +21,17 @@ import { PRIMARY, SECONDARY, type MenuDestination } from './destinations';
 import { registerOverlay } from './overlay';
 import { Link, type Route } from './router';
 
-/** Three bars, drawn rather than imported. A font for one glyph is a bad trade. */
-function HamburgerIcon({ open }: { open: boolean }) {
+/**
+ * Three bars, drawn rather than imported. A font for one glyph is a bad trade.
+ *
+ * The size is passed in because the bottom bar's four other icons are sized in
+ * `em`, so they grow with the reader's text. A fixed `h-5` beside them sat the
+ * "More" label a few pixels lower than the rest of the row at the default size
+ * and further adrift at 200%.
+ */
+function HamburgerIcon({ open, className = 'h-5 w-5' }: { open: boolean; className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
       {open ? (
         <>
           <path d="M5 5l10 10" />
@@ -46,9 +53,19 @@ export interface AppMenuProps {
   isCurrent: (route: Route) => boolean;
   /** Told when the drawer opens or closes, so the shell can react. */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * How the trigger looks: a button in the header, or a column in the bottom
+   * bar.
+   *
+   * A prop rather than a second component, because everything behind the
+   * trigger — the focus trap, the Escape handling, the overlay registration
+   * that makes Android's back gesture close it — is the part that is hard to
+   * get right, and two copies of it would drift. Only the button changes.
+   */
+  variant?: 'header' | 'tab';
 }
 
-export function AppMenu({ isCurrent, onOpenChange }: AppMenuProps) {
+export function AppMenu({ isCurrent, onOpenChange, variant = 'header' }: AppMenuProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -147,10 +164,24 @@ export function AppMenu({ isCurrent, onOpenChange }: AppMenuProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (open ? close() : setOpen(true))}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-sm font-medium text-ink-soft hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2"
+        className={
+          variant === 'tab'
+            ? // Shaped like the four tabs beside it: same height, same stack,
+              // same text size, so the bar reads as one row of five rather
+              // than four things and a button.
+              `flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[0.7rem] leading-tight text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2`
+            : 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-sm font-medium text-ink-soft hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2'
+        }
       >
-        <HamburgerIcon open={open} />
-        <span className="sr-only sm:not-sr-only">{open ? 'Close menu' : 'Menu'}</span>
+        <HamburgerIcon open={open} className={variant === 'tab' ? 'size-[1.4em]' : 'h-5 w-5'} />
+        {variant === 'tab' ? (
+          // Always visible, like every other label in the bar. "More" is the
+          // only word that tells a first-time reader the other nine
+          // destinations are still there.
+          <span className="min-w-0 break-words">{open ? 'Close' : 'More'}</span>
+        ) : (
+          <span className="sr-only sm:not-sr-only">{open ? 'Close menu' : 'Menu'}</span>
+        )}
       </button>
 
       {open ? (

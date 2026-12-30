@@ -40,7 +40,7 @@ test.describe('the menu on a phone', () => {
     await expect(panel(page)).toBeVisible();
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
 
-    const labels = ['Home', 'Bible', 'Topics', 'My Journal', 'Search', 'Data & Backup', 'Settings', 'Help', 'About'];
+    const labels = ['Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search', 'Data & Backup', 'Settings', 'Help', 'About'];
     for (const label of labels) {
       await expect(panel(page).getByRole('link', { name: label, exact: true })).toBeVisible();
     }
@@ -158,7 +158,10 @@ test.describe('the menu on a desktop', () => {
     await arrive(page, DESKTOP);
 
     const nav = page.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Bible', 'Topics', 'My Journal', 'Search']) {
+    // Topics left this row when "Write" joined it — four is what the capped
+    // header fits — and is one tap away in the menu, which the sweep above
+    // checks by name.
+    for (const label of ['Write', 'My Journal', 'Bible', 'Search']) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
     // The drawer is shut: a desktop user does not open a menu to read a psalm.

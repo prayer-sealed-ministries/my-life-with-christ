@@ -21,6 +21,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { FirstVisitNotice } from '../components/FirstVisitNotice';
 import { AppMenu } from './AppMenu';
+import { BottomTabs } from './BottomTabs';
 import { MINISTRY_NAME, MINISTRY_PLACE } from '../lib/ministry';
 import { useFocusMode } from './focus-context';
 import { useNotice } from './notice-context';
@@ -38,10 +39,26 @@ import { useStorage } from './storage';
 const APP_NAME = 'My Life With Christ';
 const TAGLINE = 'Your walk, remembered.';
 
+/*
+  The header row, on a wide screen only, and four items because four is what
+  fits.
+
+  This row is capped at `max-w-3xl`, so it is never wider than 768px however
+  wide the window is — the brand takes 174px and the actions 238px, which
+  leaves the nav about 330. Four labels fit; five do not, at any width. Adding
+  "Write" therefore cost something, and what it cost is Topics, which is one
+  tap away in the menu and is a browsing surface rather than a destination
+  somebody heads straight for. Search can find a topic; nothing else finds a
+  blank page.
+
+  It mirrors the bottom bar, minus the two that do not need a place here: Home
+  is the brand mark at the start of this same row, and More is the menu button
+  at its end.
+*/
 const NAV: Array<{ route: Route; label: string }> = [
-  { route: { name: 'browse' }, label: 'Bible' },
-  { route: { name: 'topics' }, label: 'Topics' },
+  { route: { name: 'write' }, label: 'Write' },
   { route: { name: 'timeline' }, label: 'My Journal' },
+  { route: { name: 'browse' }, label: 'Bible' },
   { route: { name: 'search', query: '' }, label: 'Search' },
 ];
 
@@ -63,7 +80,11 @@ const isCurrent = (route: Route, nav: Route): boolean => {
   if (route.name === nav.name) return true;
   if (nav.name === 'browse') return route.name === 'book' || route.name === 'passage';
   if (nav.name === 'topics') return route.name === 'topic';
-  if (nav.name === 'timeline') return route.name === 'entry' || route.name === 'newEntry';
+  // A saved entry belongs to the journal; a blank one belongs to Write, which
+  // is where it was started. Marking both as the journal told a reader they
+  // were somewhere they had not gone.
+  if (nav.name === 'timeline') return route.name === 'entry';
+  if (nav.name === 'write') return route.name === 'newEntry';
   return false;
 };
 
@@ -299,9 +320,21 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
           utilities layer, which comes after base, so the class would quietly
           win and the inset would be lost on a notched phone in landscape. The
           header's safe-sides is gone with the header; this replaces it. */}
+      {/*
+        Room for the bar, on the phone widths that have one.
+
+        A fixed bar covers whatever is under it, and what is under it at the
+        end of a page is the last thing a reader wrote. `pb-28` is the bar's
+        own height plus the home indicator plus air; it is only applied below
+        `md`, where the bar exists, and never in focus mode, where it does not.
+      */}
       <main
         id="main"
-        className={focused ? 'mx-auto max-w-3xl pb-8' : 'mx-auto max-w-3xl px-5 py-8 sm:py-10'}
+        className={
+          focused
+            ? 'mx-auto max-w-3xl pb-8'
+            : 'mx-auto max-w-3xl px-5 py-8 pb-28 sm:py-10 md:pb-10'
+        }
         style={
           focused
             ? {
@@ -317,8 +350,14 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
         </div>
       </main>
 
+      {/* The phone's navigation. Hidden in focus mode with everything else:
+          the mode exists to give the writing surface the screen. */}
       {focused ? null : (
-        <footer className="mx-auto max-w-3xl border-t border-line px-5 pb-12 pt-6 text-xs text-ink-muted">
+        <BottomTabs isCurrent={(nav) => isCurrent(route, nav)} more={<AppMenu isCurrent={(nav) => isCurrent(route, nav)} variant="tab" />} />
+      )}
+
+      {focused ? null : (
+        <footer className="mx-auto max-w-3xl border-t border-line px-5 pb-28 pt-6 text-xs text-ink-muted md:pb-12">
           <p>
             Everything here is stored on this device.{' '}
             <Link to={{ name: 'data' }} className="underline focus-visible:outline-2">

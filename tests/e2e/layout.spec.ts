@@ -1,12 +1,19 @@
 /**
  * Geometry, measured rather than eyeballed.
  *
- * The complaint that started this pass was that the cards on the front
- * page "do not feel like one professional component family" — mismatched
- * heights, and a primary card that looked like a different component. None of
- * that is visible to axe, to the contrast walker, or to a unit test: they are
- * all facts about computed boxes on a rendered page, so they are asserted here
- * as computed boxes on a rendered page.
+ * The complaint that started this pass was that the choice cards "do not feel
+ * like one professional component family" — mismatched heights, and a primary
+ * card that looked like a different component. None of that is visible to axe,
+ * to the contrast walker, or to a unit test: they are all facts about computed
+ * boxes on a rendered page, so they are asserted here as computed boxes on a
+ * rendered page.
+ *
+ * The subject moved on 2026-12-30. Home carried six of these cards and the
+ * owner's decision took them off it — Home is now one button and what you were
+ * last doing. The three that remain are the chooser behind that button, which
+ * is where the question "is this one component family?" still has to be
+ * answered. The measurements are unchanged; only the page they are taken on
+ * has moved.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -19,14 +26,17 @@ const WIDTHS = [
   { name: 'large desktop', width: 1600, columns: 3 },
   { name: 'laptop', width: 1280, columns: 3 },
   { name: 'tablet', width: 834, columns: 3 },
-  { name: 'small tablet', width: 640, columns: 2 },
-  { name: 'mobile', width: 390, columns: 2 },
+  { name: 'small tablet', width: 640, columns: 3 },
+  { name: 'mobile', width: 390, columns: 1 },
   { name: 'narrow', width: 320, columns: 1 },
 ] as const;
 
-/** Every quick action, so the measurement cannot quietly stop covering one. */
-const CARD_NAMES = /Sermon note|Prayer|Reflection|Read Scripture|Topics|Search/;
-const CARD_COUNT = 6;
+/** Every choice, so the measurement cannot quietly stop covering one. */
+const CARD_NAMES = /Start sermon notes|Reflection|Prayer/;
+const CARD_COUNT = 3;
+
+/** The chooser, which is what "Write" and Home's one button both open. */
+const CHOOSER = '#/write';
 
 interface Box {
   w: number;
@@ -43,13 +53,13 @@ async function cardBoxes(page: Page): Promise<Box[]> {
     .locator('main ul li a')
     .filter({ hasText: CARD_NAMES })
     .evaluateAll((els) =>
-      els.slice(0, 6).map((el) => {
+      els.slice(0, 3).map((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
-        // The title, not the icon: the first span in a card is the icon's
-        // container now, and measuring that would compare two 20px squares and
-        // call the typography consistent.
-        const title = el.querySelector('span > span');
+        // The card's own name, which is its first span. Measuring the card
+        // instead would compare three identical anchors and call the
+        // typography consistent having looked at none of it.
+        const title = el.querySelector('span');
         const ts = title ? getComputedStyle(title) : cs;
         return {
           w: Math.round(r.width),
@@ -64,7 +74,7 @@ async function cardBoxes(page: Page): Promise<Box[]> {
     );
 }
 
-test('the Journey cards are one component family at every width', async ({ page }) => {
+test('the choice cards are one component family at every width', async ({ page }) => {
   test.setTimeout(120_000);
   await dismissWelcome(page);
   await forceTheme(page, 'light');
@@ -73,7 +83,7 @@ test('the Journey cards are one component family at every width', async ({ page 
 
   for (const { name, width, columns } of WIDTHS) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('#/');
+    await page.goto(CHOOSER);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(250);
 
@@ -127,7 +137,7 @@ test('the card grid stays square when a description grows', async ({ page }) => 
   await dismissWelcome(page);
   await forceTheme(page, 'light');
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto('#/');
+  await page.goto(CHOOSER);
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(250);
 
@@ -135,7 +145,7 @@ test('the card grid stays square when a description grows', async ({ page }) => 
     const ul = document.querySelector('main ul');
     if (!ul) return null;
     const descriptions = [...ul.querySelectorAll('li a span:last-child')];
-    if (descriptions.length < 6) return null;
+    if (descriptions.length < 3) return null;
     const original = descriptions[0].textContent;
     descriptions[0].textContent =
       'Start writing now. The details can wait until afterwards, and this sentence is ' +
@@ -148,44 +158,9 @@ test('the card grid stays square when a description grows', async ({ page }) => 
   });
 
   expect(heights, 'could not find the cards to measure').not.toBeNull();
-  examinedAtLeast(heights!.length, 6, 'cards measured with a lengthened description');
+  examinedAtLeast(heights!.length, 3, 'cards measured with a lengthened description');
   expect(
     new Set(heights).size,
     `a longer description broke the grid: heights were ${heights!.join(', ')}`,
   ).toBe(1);
-});
-
-test('the featured card belongs to the family it leads', async ({ page }) => {
-  await dismissWelcome(page);
-  await forceTheme(page, 'dark');
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto('#/');
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(250);
-
-  const [featured, ...rest] = await page
-    .locator('main ul li a')
-    .filter({ hasText: CARD_NAMES })
-    .evaluateAll((els) =>
-      els.slice(0, 6).map((el) => {
-        const cs = getComputedStyle(el);
-        const px = (c: string) => c.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
-        const [r, g, b] = px(cs.backgroundColor);
-        return { lum: 0.2126 * r + 0.7152 * g + 0.0722 * b, bg: cs.backgroundColor };
-      }),
-    );
-
-  const page_ = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  void page_;
-
-  // It must read as distinct from its five siblings…
-  expect(featured.bg, 'the featured card is indistinguishable from the others').not.toBe(rest[0].bg);
-
-  // …but not as a different component. In dark mode the old treatment inverted
-  // it to a near-white fill, a stark rectangle against a dark page. Anything
-  // close to white here is that bug returning.
-  expect(
-    featured.lum,
-    `the featured card is too bright for a dark page (${featured.bg})`,
-  ).toBeLessThan(90);
 });

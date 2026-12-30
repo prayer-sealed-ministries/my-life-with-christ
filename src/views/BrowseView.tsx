@@ -93,6 +93,33 @@ export default function BrowseView() {
         All {TOTAL} books, in canonical order. Open a book to read a passage and write about it.
       </p>
 
+      {/*
+        Topics, at the top, where somebody looking for them will be.
+
+        The owner's decision of 2026-12-30 moved Topics off the primary
+        navigation and into the Bible — four labels is what that row fits, and
+        Topics is a way into Scripture rather than a destination somebody heads
+        straight for. "Inside Bible" is only true if it can be seen on arrival,
+        so this sits above the book list rather than below sixty-six rows.
+
+        A link rather than a card: the page's own subject is the books, and a
+        second large target at the top would argue with that.
+      */}
+      <p className="mt-4">
+        <Link
+          to={{ name: 'topics' }}
+          className="inline-flex min-h-11 items-center rounded-control font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Scripture by topic
+          <span aria-hidden="true" className="ml-1">
+            →
+          </span>
+        </Link>
+        <span className="measure block text-sm text-ink-soft">
+          Forty themes, each gathering the passages that speak to it.
+        </span>
+      </p>
+
       <div
         ref={searchRef}
         role="search"

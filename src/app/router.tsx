@@ -68,6 +68,16 @@ export type Route =
    * has to keep meaning exactly what it has always meant.
    */
   | { name: 'newEntry'; anchor?: string; kind?: EntryKind; draft?: string }
+  /**
+   * The chooser: what are you writing?
+   *
+   * A destination rather than an action, because the bottom bar's "Write" has
+   * to lead somewhere a reader can arrive at, go Back from, and link to. It
+   * exists at all because a tab labelled "Write" must not quietly mean "write
+   * a sermon note" — the rule this app now holds is that only an invitation
+   * saying SERMON opens Sermon Notes, and "Write" does not say it.
+   */
+  | { name: 'write' }
   | { name: 'data' }
   | { name: 'import' }
   | { name: 'legacy' }
@@ -140,6 +150,8 @@ export function parseHash(hash: string): Route {
         return route;
       }
       return parts[1] ? { name: 'entry', id: parts[1] } : { name: 'timeline' };
+    case 'write':
+      return { name: 'write' };
     case 'data':
       return { name: 'data' };
     case 'import':
@@ -198,6 +210,8 @@ export function href(route: Route): string {
       const query = params.toString();
       return query ? `#/entry/new?${query}` : '#/entry/new';
     }
+    case 'write':
+      return '#/write';
     case 'data':
       return '#/data';
     case 'import':

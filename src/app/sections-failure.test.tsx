@@ -116,10 +116,20 @@ describe('the application survives a Scripture chunk it cannot load', () => {
     expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
     // ...and the application is still there around it. Without the boundary in
     // App, the throw reaches the root and takes all of this with it.
-    expect(screen.getByRole('navigation', { name: /main/i })).toBeInTheDocument();
+    /*
+      `getAll`, not `get`: the shell renders its navigation twice — a row in
+      the header for wide screens and a bar along the bottom for phones — and
+      a browser displays exactly one of them, because the other is
+      `display:none`. jsdom applies no CSS, so both are in this tree.
+
+      That the BROWSER only ever has one is a real claim and is asserted where
+      it can be: `tests/e2e/bottom-tabs.spec.ts` counts the landmarks at phone
+      and desktop width. Here the claim is only that the shell survived.
+    */
+    expect(screen.getAllByRole('navigation', { name: /main/i }).length).toBeGreaterThan(0);
     // A way to somewhere that is not this page. `My Journal` is the reader's
     // own entries, which have nothing to do with the chunk that failed.
-    expect(screen.getByRole('link', { name: 'My Journal' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'My Journal' }).length).toBeGreaterThan(0);
   });
 });
 
