@@ -44,6 +44,8 @@ function mount(ui: React.ReactNode, storage = freshStorage()) {
 
 afterEach(cleanup);
 
+
+
 describe('every topic invitation opens a reflection, not a sermon', () => {
   it('names the kind on all of them, and keeps the topic', async () => {
     const seen: string[] = [];
@@ -87,7 +89,8 @@ describe('every topic invitation opens a reflection, not a sermon', () => {
     window.location.hash = '#/entry/new';
     mount(<EntryEditor kindParam={route.kind} anchorParam={route.anchor} />, storage);
 
-    await waitFor(() => expect(screen.getByLabelText('Notes')).toBeTruthy());
+    // A reflection leads with its own box; Notes waits behind "Add more".
+    await waitFor(() => expect(screen.getByLabelText('Reflection')).toBeTruthy());
     expect((screen.getByLabelText('Kind') as HTMLSelectElement).value).toBe('reflection');
     expect(screen.getByText(`Topic: ${topic.name}`)).toBeTruthy();
   });
@@ -133,7 +136,8 @@ describe('the other invitations say what they open', () => {
 
     window.location.hash = '#/entry/new';
     mount(<EntryEditor />);
-    await waitFor(() => expect(screen.getByLabelText('Notes')).toBeTruthy());
+    // A reflection leads with its own box; Notes waits behind "Add more".
+    await waitFor(() => expect(screen.getByLabelText('Reflection')).toBeTruthy());
     expect((screen.getByLabelText('Kind') as HTMLSelectElement).value).toBe('sermon');
   });
 });

@@ -48,7 +48,20 @@ function renderApp() {
   );
 }
 
-const notesBox = () => screen.findByLabelText('Notes', { exact: true });
+
+/**
+ * The box this kind leads with.
+ *
+ * A prayer has no Notes box and a reflection leads with its own, so "find the
+ * Notes box" stopped meaning "the editor is ready". Asking the Kind control
+ * what this entry is keeps the question the same on every kind.
+ */
+async function writingBox() {
+  const kind = (await screen.findByLabelText('Kind', { exact: true })) as HTMLSelectElement;
+  const label = kind.value === 'prayer' ? 'Prayer' : kind.value === 'reflection' ? 'Reflection' : 'Notes';
+  return screen.findByLabelText(label, { exact: true });
+}
+
 const kindField = () => screen.getByLabelText('Kind', { exact: true }) as HTMLSelectElement;
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
@@ -56,7 +69,7 @@ const saveButton = () => screen.getByRole('button', { name: 'Save' });
 async function open(hash: string) {
   window.location.hash = hash;
   renderApp();
-  await notesBox();
+  await writingBox();
 }
 
 beforeEach(async () => {
@@ -104,7 +117,7 @@ describe('what a blank entry opens as', () => {
     // the string from the URL — and that is what a save would persist. So this
     // asks the database instead.
     await open('#/entry/new?kind=garbage');
-    fireEvent.change(await notesBox(), { target: { value: 'Written anyway.' } });
+    fireEvent.change(await writingBox(), { target: { value: 'Written anyway.' } });
     fireEvent.click(saveButton());
 
     await waitFor(async () => {
@@ -126,7 +139,7 @@ describe('what a blank entry opens as', () => {
     // chooser — the claim here is that the reader's choice beats the route's,
     // not that any particular kind is on the menu.
     fireEvent.change(kindField(), { target: { value: 'reflection' } });
-    fireEvent.change(await notesBox(), { target: { value: 'What it meant, later.' } });
+    fireEvent.change(await writingBox(), { target: { value: 'What it meant, later.' } });
     fireEvent.click(saveButton());
 
     await waitFor(async () => {
@@ -145,11 +158,17 @@ describe('an entry that already exists', () => {
     // belt to that braces: even asked for directly, the saved kind stands.
     window.location.hash = `#/entry/${existing.id}?kind=prayer`;
     renderApp();
-    await notesBox();
+    await writingBox();
 
     expect(kindField().value, 'a URL re-kinded a saved entry').toBe('reflection');
 
-    fireEvent.change(await notesBox(), { target: { value: 'Already written, revised.' } });
+    // The Notes box by name, not "the box this kind leads with": this entry's
+    // words are in `notes`, and a reflection leads with its own box — the
+    // Notes box is on screen beside it only because it holds something, which
+    // is itself the rule under test two files along.
+    fireEvent.change(await screen.findByLabelText('Notes', { exact: true }), {
+      target: { value: 'Already written, revised.' },
+    });
     fireEvent.click(saveButton());
 
     await waitFor(async () => {
@@ -200,7 +219,7 @@ describe('an entry that already exists', () => {
 
     window.location.hash = '#/entry/old-service';
     renderApp();
-    await notesBox();
+    await writingBox();
 
     expect(kindField().value).toBe('sermon');
     expect(ENTRY_KIND_LABELS.sermon).toBe('Sermon Notes');
@@ -236,7 +255,7 @@ describe('saving a preselected entry', () => {
   for (const kind of ['prayer', 'reflection'] as const) {
     it(`persists ${kind} through the navigation the save causes`, async () => {
       await open(`#/entry/new?kind=${kind}`);
-      fireEvent.change(await notesBox(), { target: { value: `A ${kind} worth keeping.` } });
+      fireEvent.change(await writingBox(), { target: { value: `A ${kind} worth keeping.` } });
       expect(window.location.hash).toBe(`#/entry/new?kind=${kind}`);
 
       fireEvent.click(saveButton());
@@ -272,7 +291,7 @@ describe('focus mode, which knows nothing about kinds', () => {
     // The kind control in the focus bar is the same field, seeded the same way.
     expect(kindField().value).toBe('prayer');
 
-    fireEvent.change(await notesBox(), { target: { value: 'Lord, let me stop negotiating.' } });
+    fireEvent.change(await writingBox(), { target: { value: 'Lord, let me stop negotiating.' } });
     fireEvent.click(saveButton());
 
     let saved: { id: string; kind: string } | undefined;
@@ -298,7 +317,7 @@ describe('focus mode, which knows nothing about kinds', () => {
     await open('#/entry/new?kind=reflection');
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
     await screen.findByRole('button', { name: 'Leave focus mode' });
-    fireEvent.change(await notesBox(), { target: { value: 'What am I still carrying?' } });
+    fireEvent.change(await writingBox(), { target: { value: 'What am I still carrying?' } });
     fireEvent.click(saveButton());
 
     await waitFor(async () => {
@@ -335,7 +354,7 @@ describe('the way in', () => {
     // And following it really does land on a prayer.
     fireEvent.click(prayer);
     window.location.hash = prayer.getAttribute('href')!;
-    await notesBox();
+    await writingBox();
     expect(kindField().value).toBe('prayer');
   }, 20_000);
 });

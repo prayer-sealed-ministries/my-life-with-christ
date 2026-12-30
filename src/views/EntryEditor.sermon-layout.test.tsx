@@ -85,7 +85,13 @@ function mount(kindParam?: 'prayer' | 'reflection' | 'reading', platformScanner 
   );
 }
 
-const ready = () => waitFor(() => expect(screen.getByLabelText('Notes')).toBeTruthy());
+/* Ready when the box this kind leads with is there: a prayer has no Notes box. */
+const ready = async () => {
+  const kind = (await screen.findByLabelText('Kind', { exact: true })) as HTMLSelectElement;
+  const label =
+    kind.value === 'prayer' ? 'Prayer' : kind.value === 'reflection' ? 'Reflection' : 'Notes';
+  await waitFor(() => expect(screen.getByLabelText(label, { exact: true })).toBeTruthy());
+};
 
 /**
  * The row is the grid the two actions share.
@@ -247,7 +253,15 @@ describe('focus mode keeps the writing surface, which is what it is for', () => 
 });
 
 describe('the arrangement is the sermon’s alone', () => {
-  const others = ['prayer', 'reflection', 'reading'] as const;
+  /*
+    Only the kinds that keep the old sheet.
+
+    A prayer and a reflection have their own arrangement now — the passage and
+    the topics above their one box, everything else behind "Add more" — so
+    they are no longer "where they were". The retired kinds are, and they are
+    what this block is about.
+  */
+  const others = ['reading'] as const;
 
   it.each(others)('leaves a %s where it was', async (kind) => {
     const { container } = mount(kind);
@@ -273,8 +287,8 @@ describe('the arrangement is the sermon’s alone', () => {
     expect(passage).toBeGreaterThan(reflection);
   });
 
-  it('checks every other kind, not one of them', () => {
-    examinedAtLeast(others.length, 3, 'non-sermon kinds checked');
+  it('checks a kind that keeps the old sheet', () => {
+    examinedAtLeast(others.length, 1, 'kinds on the old sheet checked');
   });
 
   /*
@@ -294,11 +308,11 @@ describe('the arrangement is the sermon’s alone', () => {
     );
     cleanup();
 
+    // A reflection has no panel at all until "Add more" is pressed, so there
+    // is nothing left to advertise wrongly.
     const reflection = mount('reflection');
     await ready();
-    expect(
-      reflection.container.querySelector('summary')!.textContent,
-      'a reflection stopped listing the topic it still holds',
-    ).toContain('topics');
+    expect(reflection.container.querySelector('details')).toBeNull();
+    expect(screen.getByLabelText('Add a topic'), 'a reflection hid its topics').toBeTruthy();
   });
 });

@@ -18,6 +18,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { dismissWelcome } from './seed';
 
 /** WCAG 2.5.5 asks for 44×44. The button tokens set `min-h-11`, which is 44px. */
+
+/**
+ * Wait for the editor, whatever kind it opened as.
+ *
+ * A prayer has no Notes box and a reflection leads with its own, so "the Notes
+ * box is visible" stopped meaning "the editor is ready". The Kind control is
+ * on every sheet and says which box to expect.
+ */
+async function editorReady(page: Page) {
+  const kind = page.getByLabel('Kind', { exact: true });
+  await expect(kind).toBeVisible({ timeout: 15_000 });
+  const value = await kind.inputValue();
+  const label = value === 'prayer' ? 'Prayer' : value === 'reflection' ? 'Reflection' : 'Notes';
+  await expect(page.getByRole('textbox', { name: label, exact: true })).toBeVisible();
+}
+
 const TARGET_MIN = 44;
 
 async function editor(page: Page, hash: string, width = 390) {
@@ -26,7 +42,7 @@ async function editor(page: Page, hash: string, width = 390) {
   await page.addInitScript(() => localStorage.setItem('journey:intro', 'closed'));
   await page.goto(`/#${hash}`);
   await page.waitForLoadState('networkidle');
-  await expect(page.getByLabel('Notes', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await editorReady(page);
 }
 
 test('a sermon keeps the prominent import, with the line that explains it', async ({ page }) => {
