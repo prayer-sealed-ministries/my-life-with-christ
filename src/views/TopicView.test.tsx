@@ -150,9 +150,16 @@ describe('TopicView', () => {
     expect(
       await screen.findByText(`Nothing written under ${topic.name} yet`),
     ).toBeInTheDocument();
+    // The kind is named rather than defaulted. A route with no kind opens a
+    // SERMON, so this invitation used to answer "Write about Marriage" with a
+    // sermon note asking who preached it. Every topic is swept in
+    // `entry-kind-from-invitation.test.tsx`.
     expect(
       screen.getByRole('link', { name: `Write about ${topic.name}` }),
-    ).toHaveAttribute('href', `#/entry/new?anchor=${encodeURIComponent(`topic:${topic.id}`)}`);
+    ).toHaveAttribute(
+      'href',
+      `#/entry/new?anchor=${encodeURIComponent(`topic:${topic.id}`)}&kind=reflection`,
+    );
   });
 
   it('files an entry started from that invitation under this topic', async () => {
@@ -173,7 +180,7 @@ describe('TopicView', () => {
     const editor = render(
       <RouterProvider>
         <StorageContextProvider provider={storage}>
-          <EntryEditor anchorParam={route.anchor} />
+          <EntryEditor kindParam={route.kind} anchorParam={route.anchor} />
         </StorageContextProvider>
       </RouterProvider>,
     );

@@ -376,7 +376,11 @@ export default function LegacyView() {
           <p>
             Once you have written something, it will gather here as one book you can print or save
             as a PDF.{' '}
-            <Link to={{ name: 'newEntry' }} className="underline">
+            {/* Not a sermon, which is what a route with no kind opens. The
+                rule this follows: only an invitation that says SERMON opens
+                sermon notes, and "write the first entry" says nothing of the
+                sort. */}
+            <Link to={{ name: 'newEntry', kind: 'reflection' }} className="underline">
               Write the first entry
             </Link>
             .
