@@ -1,97 +1,154 @@
 # Age and content answers — DRAFT
 
-**Nothing here has been submitted.** Drafted for the owner's approval after the
-decision of 2026-12-30: **My Life With Christ is general audience, not 18+.**
-Prayer Sealed is a separate app and stays 18+.
+**Nothing here has been submitted.** Drafted after the owner's decision of
+2026-12-30: **My Life With Christ is general audience, not 18+.** Prayer Sealed
+is a separate app and stays 18+.
 
 The honest difficulty is the same on both stores: the app ships the **complete
 King James Bible**, and its topic list includes addiction, depression, grief,
 suffering and death. None of it is gratuitous and none of it is interactive,
-but a rating questionnaire asks about themes, not about intent.
+but a rating questionnaire asks what the app contains, not what it is for.
+
+**No answer below has been raised by hand.** Each one is what the app honestly
+is; the resulting tier is whatever falls out of them.
 
 ---
 
-## Apple — App Store Connect
+## Apple — the current scheme
 
-### Age rating questionnaire
+Read from Apple's own reference on 2026-12-30, not from memory. The tiers for
+iOS 26 and later are:
 
-| Question | Draft answer | Why |
+> **4+ · 9+ · 13+ · 16+ · 18+ · Unrated**
+
+**12+ and 17+ no longer exist** in the current scheme; they survive only for
+operating systems earlier than version 26, under a separate section in App
+Store Connect. Korea and Vietnam keep their own regional 12+, which is not the
+same thing.
+
+Frequency answers use **Infrequent** and **Frequent** (the legacy scheme's
+"Infrequent or Mild" wording is gone).
+
+### What we answer
+
+**In-App Controls**
+
+| Descriptor | Answer |
+| --- | --- |
+| Parental Controls | No |
+| Age Assurance | No |
+
+**Capabilities** — all No. This is the section that most apps trip on, and the
+one this app is cleanest on.
+
+| Descriptor | Answer | Why |
 | --- | --- | --- |
-| Cartoon or Fantasy Violence | None | No depictions of any kind. |
-| Realistic Violence / Prolonged Graphic Violence | None | The app depicts nothing. Scripture describes violence in places, but as text the reader chooses to open, not as app content Apple rates as depiction. |
-| Profanity or Crude Humor | None | |
-| Mature/Suggestive Themes | **None** — but see the note below | |
-| Horror/Fear Themes | None | |
-| Medical/Treatment Information | None | The app gives no medical advice. Topics name conditions; they do not advise on them. |
-| Alcohol, Tobacco, or Drug Use or References | **Infrequent/Mild** | The topic list includes addiction, and Scripture references drunkenness. It is referenced, never depicted or encouraged. |
-| Simulated Gambling, Contests, Sexual Content, Nudity | None | |
-| Unrestricted Web Access | **No** | There is no browser and no network access. |
-| User Generated Content shared with others | **No** | Writing stays on the device. Sharing uses the system share sheet and sends nothing through us. |
+| Unrestricted Web Access | **No** | There is no browser and no in-app web view for arbitrary pages. A link saved with an entry opens in the person's own browser, outside the app. |
+| User-Generated Content | **No** | Writing never reaches another person through the app. |
+| Social Media | **No** | |
+| Messaging and Chat | **No** | |
+| **Shared Location** | **No** | The app has no location access of any kind. |
+| Advertising | **No** | |
 
-**Expected result: 4+**, or 12+ if the alcohol/drug reference is answered
-Infrequent/Mild. Either is defensible. 12+ is the safer answer and costs
-nothing, because nobody is excluded by it who would otherwise use this app.
+**Mature Themes**
 
-### Other App Store questions
+| Descriptor | Answer | Why |
+| --- | --- | --- |
+| Profanity or Crude Humor | **No** | |
+| Horror/Fear Themes | **No** | |
+| Alcohol, Tobacco, or Drug Use or References | **Infrequent** | The topic list includes addiction, and the bundled Bible text refers to drunkenness. Referenced, never depicted or encouraged. |
+| **Dating and Relationships** | **No** | There is no matching, no profiles, no companion or conversational character. **This answer matters more than any other here: it forces 18+ globally.** |
 
-- **Does your app contain, display, or access third-party content?** The King
-  James Version and the Berean Standard Bible headings, both bundled, both
-  public domain, both attributed in the app and in every export.
-- **Does your app use the Advertising Identifier (IDFA)?** No.
-- **Kids Category?** **No.** Do not enrol. The Kids Category brings
-  requirements this app does not meet or need.
+**Medical or Wellness**
+
+| Descriptor | Answer | Why |
+| --- | --- | --- |
+| Medical or Treatment Information | **No** | The app gives no medical or treatment advice. |
+| Health or Wellness Topics | **Yes** | The topic list includes depression, grief and addiction as things to write about. |
+
+**Sexuality or Nudity**
+
+| Descriptor | Answer | Why |
+| --- | --- | --- |
+| Mature or Suggestive Themes | **Infrequent** | Scripture addresses adultery and desire in places. |
+| Sexual Content or Nudity | **Infrequent** | The bundled Bible text includes the Song of Solomon and similar passages. No images anywhere in the app. |
+| Graphic Sexual Content and Nudity | **No** | |
+
+**Violence**
+
+| Descriptor | Answer | Why |
+| --- | --- | --- |
+| Cartoon or Fantasy Violence | **No** | |
+| Realistic Violence | **Infrequent** | The bundled Bible text describes violence in places. Nothing is depicted; there are no images. |
+| Prolonged Graphic or Sadistic Realistic Violence | **No** | |
+| Guns or Other Weapons | **No** | Ancient weapons appear in the text; no weapon is depicted or used in the app. |
+
+**Chance-Based Activities** — all No: Gambling, Simulated Gambling, Contests,
+Loot Boxes.
+
+### The tier these answers produce
+
+Against Apple's published definitions, three of our answers each sit at **13+**:
+
+- infrequent alcohol, tobacco, or drug use or references
+- infrequent sexual content or nudity
+- infrequent realistic violence
+
+and *Health or Wellness Topics* sits at 9+. Nothing we answer reaches 16+ or
+18+.
+
+**Expected rating: 13+.** That is not a number chosen to be safe; it is what
+the honest answers add up to, and it happens to match the Play target audience
+exactly.
+
+### Also on App Store Connect
+
+- **Kids Category: No.** Do not enrol.
+- **Third-party content:** the King James Version and the Berean Standard Bible
+  headings, both bundled, both public domain, both attributed in the app and in
+  every export.
+- **Advertising Identifier (IDFA): No.**
 
 ---
 
 ## Google Play
 
-### App content declarations
-
-| Declaration | Draft answer |
+| Declaration | Answer |
 | --- | --- |
-| Target audience | **13 and up.** No age group below 13 selected. |
-| Appeals to children? | **No.** |
+| Target audience | **13 and up.** No age group below 13. |
+| Appeals to children? | **No** |
 | Designed for Families / Teacher Approved | **No.** Do not opt in. |
-| Ads | **No ads.** |
-| In-app purchases | **None.** |
-| Data safety | As drafted in `docs/GOOGLE-PLAY-DATA-SAFETY.md`: no data collected, no data shared, no data transmitted. |
-| Government app / financial features / health | **No** to all. |
+| Ads | **No ads** |
+| In-app purchases | **None** |
+| Data safety | As drafted in `GOOGLE-PLAY-DATA-SAFETY.md`: nothing collected, nothing shared, nothing transmitted |
+| Government / financial / health app | **No** to all |
 
-### IARC content rating questionnaire
+### IARC questionnaire
 
-| Question | Draft answer |
+| Question | Answer |
 | --- | --- |
-| Violence | **References only.** The bundled Bible text describes violence; the app depicts nothing. |
-| Sexuality / nudity | **None depicted.** The bundled Bible text contains passages about sexuality; there are no images. |
-| Language | None. |
-| Controlled substances | **Reference only** — the addiction topic and Scripture references to drunkenness. |
-| Gambling | None. |
-| Horror / fear | None. |
-| User interaction / user-generated content shared | **No.** No accounts, no messaging, no feed. |
-| Shares location | No. |
-| Allows purchases | No. |
-| Unrestricted internet access | **No.** The app has no internet permission at all. |
+| Violence | **Reference only** — the bundled Bible text describes it; the app depicts nothing |
+| Sexuality / nudity | **Reference only**, no images |
+| Language | None |
+| Controlled substances | **Reference only** — the addiction topic and Scripture's references to drunkenness |
+| Gambling | None |
+| Horror / fear | None |
+| User interaction, user-generated content shared | **No** |
+| Shares location | **No** |
+| Allows purchases | **No** |
+| Unrestricted internet access | **No** — the app has no internet permission at all |
 
-**Expected IARC outcome: Everyone or Teen**, depending on how the questionnaire
-weighs the Bible-text answers. Teen is consistent with the 13+ target audience
-and is the answer to expect.
+**Expected IARC outcome: Everyone or Teen**, consistent with 13+.
 
 ---
 
-## Two things worth deciding deliberately
+## What I could not read
 
-1. **Whether to declare the Bible's content at all.** Both questionnaires ask
-   about *app* content. The Bible is bundled text the reader opens on purpose,
-   not something the app shows unprompted. Answering "references only" rather
-   than "none" is the more honest reading, and costs at most one rating tier.
-2. **13+ on Play, and 4+/12+ on Apple, are not the same claim.** Play's "target
-   audience" is who the app is *for*; Apple's rating is what it *contains*.
-   Declaring 13+ on Play while rating 4+ on Apple is normal and not a
-   contradiction — but if that difference would trouble you, 12+ on Apple
-   matches the shape of the Play answer.
+Apple does **not** publish the questionnaire as a list of questions with answer
+options. The categories and descriptors above are published and are what the
+questionnaire is built from, but the literal question sentences and the exact
+option labels exist only in the App Store Connect flow. **These answers should
+be checked against the live form before submission**, and the mapping from
+descriptor to question confirmed there.
 
-## Not drafted here
-
-Anything requiring a Console or App Store Connect screen to read first — the
-exact current wording of each questionnaire changes, and these answers should
-be checked against the live forms before submission.
+Google's IARC questionnaire is likewise only available in the Console.

@@ -55,7 +55,10 @@ or discarded.
 the device's own encryption and your screen lock.
 
 **On the website.** Your writing is not encrypted by us. Anyone who can use
-your browser while it is unlocked may be able to read it.
+your browser while it is unlocked may be able to read it. The company that
+hosts the website receives the ordinary requests needed to send you the pages
+themselves, as any website host does; your writing is not among them, because
+it never leaves your browser.
 
 **The app does not add a password or encryption of its own to your journal.**
 What protects it is your device: its passcode, its screen lock and its own
@@ -89,10 +92,23 @@ Nothing leaves unless you make it leave. Two things can:
 Once you have handed a file or a message to someone else, or to another app,
 this policy no longer governs it — theirs does.
 
+**Your phone's own backup.** If you have iPhone or Android backups switched on,
+your phone may include this app's storage in them, in the same way it does for
+other apps. That is your device's backup and your account with Apple or Google,
+not ours, and we have no access to it and no way to see whether it is on.
+
+**Links you save.** If you save a link with an entry — a recording or a church
+page — opening it leaves this app and goes to that website, which has its own
+privacy policy. The app never follows a link on its own.
+
+**Giving.** If you choose to give, that happens on our website,
+prayersealed.org, and is handled there by Stripe. The app takes no payment, and
+nothing about you or your journal is sent with you.
+
 ## Children
 
 My Life With Christ is a general-audience journal. It has no accounts, no
-messaging and no contact with other people. It is not directed at children
+messaging, and no way to contact other people through the app. It is not directed at children
 under 13, and we do not knowingly collect personal information from them. A
 parent or guardian should help a child decide what to write and share.
 

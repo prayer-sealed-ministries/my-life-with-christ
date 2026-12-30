@@ -71,6 +71,38 @@ open caveat worth repeating: the removal was verified on an API 35 emulator and
 **not** on the physical Android phone, which still ran an older build that
 declared `INTERNET`. That re-verification is still owed.
 
+## One policy, not two
+
+`docs/PRIVACY-POLICY.md` is **not published anywhere**. No workflow deploys
+`docs/`, the app links to no policy URL, and the Pages workflow publishes
+`dist/`. Calling it "the live policy" earlier was wrong: it is a repository
+document, like this one.
+
+The plan is one policy, and these two steps when the draft is approved:
+
+1. Replace `docs/PRIVACY-POLICY.md` with the approved text, so only one
+   document exists in the repository.
+2. Publish it at `journal.prayersealed.org/privacy`, matching
+   `app.prayersealed.org/privacy`, and link it from the app's own
+   Privacy screen and from the companion's storage page.
+
+Until then the two differ in places — the older file describes App Lock at
+length and predates the general-audience decision — which is a second reason
+not to leave both standing.
+
+## Android recognition, named exactly
+
+`com.google.mlkit:text-recognition:16.0.1` — the **bundled** Latin model,
+about 12.55 MB on arm64. Bundled is the point: the unbundled alternative is
+`com.google.android.gms:play-services-mlkit-text-recognition`, which is 78 KB
+because it downloads its model on first use **through Google Play services**.
+
+That distinction answers the question properly. A Play-services-backed
+recogniser runs in Google's own process, which has its own network access, and
+removing `INTERNET` from this app would not constrain it. The bundled model
+runs inside this app's process, where no network permission exists. No
+`play-services` or Firebase dependency appears anywhere in the Android build.
+
 ## Still the owner's to answer
 
 Export-compliance questions, and `ITSAppUsesNonExemptEncryption`, which remains
