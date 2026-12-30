@@ -167,22 +167,46 @@ test('no label is ever squeezed onto a second line', async ({ page }) => {
 });
 
 /*
-  A phone stacks them, and that is the honest outcome rather than a compromise.
+  A phone puts them side by side, which is what the owner asked for and what
+  the measurement now supports.
 
-  At 390px the row is 350px, two columns would be 169px each, and "Import
-  church notes" needs 168px of that — it does not fit with any room to breathe.
-  Shortening that label is the only thing that would put the two side by side
-  on a phone, and that is a wording decision rather than a layout one.
+  Both halves of that had to change. The label went from "Import church notes"
+  to "Import notes" on 2026-12-30; the floor stayed at 17ch, and `auto-fit`
+  counts columns from the FLOOR, never from the text — so the row went on
+  stacking and the shorter words bought nothing on the device the app is
+  mostly used on. Measured at 390px: the row is 350px, "Import notes" needs
+  119px including its padding and border, and the floor is now 14ch (145px),
+  so two columns want 302px and get 169px each.
+
+  Asserted at 390px AND at 320px, because the answers differ and both are
+  correct: 302px does not fit in 320px's 280px row, and stacking is the honest
+  outcome there rather than two squeezed columns.
 */
-test('a phone stacks them, because the words do not fit, and each fills the row', async ({ page }) => {
+test('a phone puts them side by side, each half the row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/${EDITOR}`);
   await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
   expect(await addSecondAction(page, 'Scan notes')).toBe(2);
 
   const [first, second] = await boxes(page);
+  expect(
+    Math.abs(first.y - second.y),
+    'the two ways in stacked on a phone instead of sitting side by side',
+  ).toBeLessThanOrEqual(1);
+  expect(Math.abs(first.width - second.width), 'unequal columns').toBeLessThanOrEqual(1);
+  expect(first.x, 'the order reversed').toBeLessThan(second.x);
+  expect(await labelLines(page), 'a label wrapped to fit beside its neighbour').toEqual([1, 1]);
+});
+
+test('a narrow phone stacks them, and each fills the row', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`/${EDITOR}`);
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
+  expect(await addSecondAction(page, 'Scan notes')).toBe(2);
+
+  const [first, second] = await boxes(page);
   const rowWidth = await page.$eval(ROW, (element) => element.getBoundingClientRect().width);
-  expect(second.y, 'two labels this long were put side by side on a phone').toBeGreaterThan(first.y);
+  expect(second.y, 'two columns were squeezed into 320px').toBeGreaterThan(first.y);
   expect(Math.abs(first.width - rowWidth)).toBeLessThanOrEqual(1);
   expect(Math.abs(second.width - rowWidth)).toBeLessThanOrEqual(1);
   expect(await labelLines(page), 'a label wrapped even with the whole row to itself').toEqual([1, 1]);
