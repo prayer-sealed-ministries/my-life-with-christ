@@ -76,7 +76,7 @@ describe('the header is chrome, not the page heading', () => {
     for (const [hash, title] of [
       ['#/', 'My Life With Christ'],
       ['#/settings', 'Settings'],
-      ['#/timeline', 'My journey'],
+      ['#/timeline', 'My Journal'],
     ] as const) {
       renderAt(hash, title, <p>Body with no heading</p>);
       expect(

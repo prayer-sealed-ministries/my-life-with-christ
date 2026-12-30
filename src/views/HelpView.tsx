@@ -164,16 +164,17 @@ export default function HelpView() {
         </p>
       </section>
 
-      <section aria-labelledby="journey" className="space-y-2">
-        <h2 id="journey" className="font-serif text-lg font-semibold">
-          My journey
+      <section aria-labelledby="journal" className="space-y-2">
+        <h2 id="journal" className="font-serif text-lg font-semibold">
+          My Journal
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           <Link to={{ name: 'timeline' }} className="underline focus-visible:outline-2">
-            My journey
+            My Journal
           </Link>{' '}
-          is everything you have written, oldest first, grouped by year and month — the way it was
-          lived rather than the way it was filed.
+          is everything you have written, newest first, grouped by year and month. The buttons
+          along the top narrow it to one kind of writing and say how many there are, and the
+          search box below them looks through your own words and any notes your church provided.
         </p>
       </section>
 

@@ -40,7 +40,7 @@ const TAGLINE = 'Your walk, remembered.';
 const NAV: Array<{ route: Route; label: string }> = [
   { route: { name: 'browse' }, label: 'Bible' },
   { route: { name: 'topics' }, label: 'Topics' },
-  { route: { name: 'timeline' }, label: 'My journey' },
+  { route: { name: 'timeline' }, label: 'My Journal' },
   { route: { name: 'search', query: '' }, label: 'Search' },
 ];
 
@@ -173,7 +173,7 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
                   }`}
                 >
                   {/* Named for both directions now that it is both. "Journal"
-                      alone would sit next to "My journey" in the same bar and
+                      alone would sit next to "My Journal" in the same bar and
                       mean something different. */}
                   <span aria-hidden="true">↓</span> Import / export
                 </Link>

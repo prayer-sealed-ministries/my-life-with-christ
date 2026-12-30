@@ -17,15 +17,17 @@ export interface MenuDestination {
 /**
  * Everything the application can reach, in the order a person meets it.
  *
- * `My journey` is the running timeline. It is deliberately NOT called
- * "My Journey With Christ" — that is the lifelong book the export produces, and
- * conflating the two would make the nav promise a different thing than it opens.
+ * `My Journal` is everything the reader has written. It is deliberately NOT
+ * called "My Journey With Christ" — that is the lifelong book the export
+ * produces, and conflating the two would make the nav promise a different
+ * thing than it opens. The two words are near enough that the distinction has
+ * to be kept on purpose: one is a screen, the other is an heirloom.
  */
 export const PRIMARY: MenuDestination[] = [
   { route: { name: 'home' }, label: 'Home' },
   { route: { name: 'browse' }, label: 'Bible' },
   { route: { name: 'topics' }, label: 'Topics' },
-  { route: { name: 'timeline' }, label: 'My journey' },
+  { route: { name: 'timeline' }, label: 'My Journal' },
   { route: { name: 'search', query: '' }, label: 'Search' },
 ];
 

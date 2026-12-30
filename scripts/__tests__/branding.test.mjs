@@ -22,6 +22,14 @@ import { describe, expect, it } from 'vitest';
 /** The old wording, in every casing and slug form it appeared in. */
 const RETIRED = [
   { pattern: /My Journey with God/i, what: 'the old book title' },
+  /*
+   * The journal screen was called "My journey" until 2026-12-30. It is retired
+   * because it sat one word from the exported book's name, "My Journey With
+   * Christ", and a reader could not tell from the menu which one a tap would
+   * open. Matched lower-case on purpose: the book title keeps its capital J
+   * and must not trip this.
+   */
+  { pattern: /My journey\b/, what: 'the old name for the journal screen' },
   { pattern: /MY JOURNEY WITH GOD/, what: 'the old book title, in the archive README banner' },
   { pattern: /my-journey-with-god\.html/i, what: 'the old book filename' },
 ];
@@ -102,6 +110,15 @@ describe('the current brand is actually in place', () => {
     ['index.html', '<title>My Life With Christ</title>', 'the application title'],
     ['src/app/Shell.tsx', "const APP_NAME = 'My Life With Christ'", 'the name shown in the header'],
     ['src/app/Shell.tsx', "const TAGLINE = 'Your walk, remembered.'", 'the tagline shown in the header'],
+    /*
+     * The journal screen and the exported book have names one word apart, and
+     * the distinction is the whole reason both are listed here. "My Journal"
+     * is everything the reader has written; "My Journey With Christ" is the
+     * heirloom the export produces. A rename that collapsed them would make
+     * the nav promise an artefact and open a screen.
+     */
+    ['src/app/destinations.ts', "label: 'My Journal'", 'the journal in the menu'],
+    ['src/views/TimelineView.tsx', '>My Journal<', 'the journal page heading'],
   ];
 
   for (const [path, needle, what] of mustContain) {

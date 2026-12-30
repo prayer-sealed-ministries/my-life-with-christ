@@ -15,7 +15,7 @@
  * the top of the page for exactly that reason.
  */
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
@@ -23,6 +23,8 @@ import { Button, EmptyState, LiveRegion, Spinner, Tag } from '../components/ui';
 import { KIND_LABELS } from '../export/context';
 import { exportReminder } from '../export/reminder';
 import { formatDay, formatMonth, localDate } from '../lib/dates';
+import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
+import { filterJournal, journalTabs, MIN_QUERY, type JournalTab } from '../lib/journal-filter';
 import { markdownToPlainText } from '../lib/markdown';
 import type { Entry } from '../types';
 
@@ -188,6 +190,22 @@ function ExportReminderBanner({
   );
 }
 
+/**
+ * What a screen reader is told about the list, in one sentence.
+ *
+ * It has to describe the list actually on screen. Announcing "48 entries"
+ * while a filter shows three is the kind of thing only a sighted reader can
+ * catch, and it is the reason this is a function with its own tests rather
+ * than a template literal in the middle of a view.
+ */
+function countMessage(shown: number, total: number, tab: JournalTab, query: string): string {
+  const noun = (n: number) => (n === 1 ? 'entry' : 'entries');
+  if (tab === 'all' && query.trim().length < MIN_QUERY) {
+    return `${total} ${noun(total)} in your journal.`;
+  }
+  return `Showing ${shown} of ${total} ${noun(total)}.`;
+}
+
 export default function TimelineView() {
   const { settings, updateSettings } = useStorage();
   const { data: entries, loading } = useStorageQuery<Entry[]>(
@@ -196,8 +214,24 @@ export default function TimelineView() {
     [],
   );
   const [dismissed, setDismissed] = useState(false);
+  const [tab, setTab] = useState<JournalTab>('all');
+  const [query, setQuery] = useState('');
+  const searchId = useId();
 
-  const years = useMemo(() => groupByMonth(entries), [entries]);
+  const tabs = useMemo(() => journalTabs(entries), [entries]);
+  const shown = useMemo(() => filterJournal(entries, tab, query), [entries, tab, query]);
+
+  /*
+    A tab that disappears takes the reader with it.
+    
+    Deleting the last prayer removes the Prayer tab, and a reader left standing
+    on it would see an empty list with no way to tell whether their journal was
+    empty or their filter was. So the view falls back to All rather than
+    rendering a selection that no longer exists.
+  */
+  const activeTab = tabs.some((option) => option.tab === tab) ? tab : 'all';
+
+  const years = useMemo(() => groupByMonth(shown.entries), [shown.entries]);
   const reminder = exportReminder(settings, entries.length);
   const showReminder = !loading && reminder.show && !dismissed;
 
@@ -210,9 +244,9 @@ export default function TimelineView() {
 
   return (
     <div>
-      <h1 className="font-serif text-2xl font-semibold sm:text-3xl">My journey</h1>
+      <h1 className="font-serif text-2xl font-semibold sm:text-3xl">My Journal</h1>
       <p className="measure mt-2 text-ink-soft">
-        Your journal, oldest first — the way it was lived.
+        Everything you have written, newest first.
       </p>
 
       <div className="mt-4">
@@ -223,6 +257,57 @@ export default function TimelineView() {
           New sermon note
         </Link>
       </div>
+
+      {/*
+        Filters, not tabs in the ARIA sense.
+
+        They look like tabs and they behave like a set of choices over one
+        list, which is what `aria-pressed` says. The tab role carries a
+        keyboard contract — arrow keys move between tabs, Tab leaves the strip
+        — and claiming it without honouring it is worse for a screen-reader
+        user than not claiming it: the promise is announced and then broken.
+      */}
+      {!loading && entries.length > 0 ? (
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show">
+          {tabs.map((option) => {
+            const selected = option.tab === activeTab;
+            const label = option.tab === 'all' ? 'All' : ENTRY_KIND_LABELS[option.tab];
+            return (
+              <Button
+                key={option.tab}
+                variant={selected ? 'primary' : 'secondary'}
+                size="compact"
+                aria-pressed={selected}
+                onClick={() => setTab(option.tab)}
+              >
+                {/* The count is part of the name a screen reader reads out, so
+                    it is plain text rather than a styled span nobody hears. */}
+                {label} ({option.count})
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {!loading && entries.length > 0 ? (
+        <div className="mt-4">
+          <label htmlFor={searchId} className="text-sm font-medium text-ink-soft">
+            Search your journal
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="mt-1 block w-full min-w-0 max-w-full min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base text-ink"
+          />
+          <p className="mt-1 text-xs text-ink-muted">
+            Your own writing, and any notes your church provided. For Scripture
+            and topics, use Search.
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-6">
         {/* Both regions are rendered unconditionally: a live region inserted at
@@ -239,12 +324,38 @@ export default function TimelineView() {
         {loading ? <Spinner label="Loading your journal" /> : null}
 
         <LiveRegion
-          message={
-            loading
-              ? ''
-              : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in your journal.`
-          }
+          message={loading ? '' : countMessage(shown.entries.length, entries.length, activeTab, query)}
         />
+
+        {!loading && entries.length > 0 && shown.entries.length === 0 ? (
+          <EmptyState title="Nothing here matches">
+            <p>
+              {shown.inTab === 0
+                ? `You have not written anything filed as ${
+                    activeTab === 'all' ? 'this' : ENTRY_KIND_LABELS[activeTab].toLowerCase()
+                  } yet.`
+                : `None of your ${shown.inTab} ${
+                    activeTab === 'all'
+                      ? shown.inTab === 1 ? 'entry' : 'entries'
+                      : `${ENTRY_KIND_LABELS[activeTab].toLowerCase()} ${shown.inTab === 1 ? 'entry' : 'entries'}`
+                  } matches those words.`}
+            </p>
+            {/* The way out, said rather than left to be worked out. An empty
+                list with no explanation reads as a lost journal. */}
+            <p className="mt-2">
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setTab('all');
+                  setQuery('');
+                }}
+              >
+                Show everything
+              </Button>
+            </p>
+          </EmptyState>
+        ) : null}
 
         {!loading && entries.length === 0 ? (
           <EmptyState title="Nothing written yet">

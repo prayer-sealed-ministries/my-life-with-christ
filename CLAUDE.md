@@ -775,7 +775,7 @@ never has to touch stored data. **Do not "clean them up" for consistency.**
 | `journey` | the IndexedDB database name | Renaming it orphans every existing local journal. There is no migration worth writing for a cosmetic gain. |
 | `journey:theme`, `journey:welcomed` | localStorage keys | Same reason, smaller stakes: a rename silently resets people's preferences. |
 | `name: "journey"` | `package.json` | Never published; the package is private. |
-| "My journey" | the timeline nav label | Refers to the reader's own entries, not to the exported book. It is not a brand surface. |
+| "My Journal" | the journal nav label and page heading | Refers to the reader's own entries, not to the exported book. It is not a brand surface. Renamed from "My journey" on 2026-12-30: it sat one word from "My Journey With Christ" and a reader could not tell from the menu which a tap would open. `branding.test.mjs` now forbids the old wording and requires the new one in both places. |
 
 `scripts/__tests__/branding.test.mjs` enforces the other direction: the retired
 wording cannot return, and the current wording must actually be present — a

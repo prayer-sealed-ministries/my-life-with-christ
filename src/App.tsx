@@ -53,7 +53,7 @@ function titleFor(route: ReturnType<typeof useRouter>['route']): string {
     case 'topic':
       return topicsById.get(route.topicId)?.name ?? 'Topic';
     case 'timeline':
-      return 'My journey';
+      return 'My Journal';
     case 'search':
       return 'Search';
     case 'entry':

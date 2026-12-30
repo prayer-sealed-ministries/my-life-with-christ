@@ -117,9 +117,9 @@ describe('the application survives a Scripture chunk it cannot load', () => {
     // ...and the application is still there around it. Without the boundary in
     // App, the throw reaches the root and takes all of this with it.
     expect(screen.getByRole('navigation', { name: /main/i })).toBeInTheDocument();
-    // A way to somewhere that is not this page. `My journey` is the reader's
+    // A way to somewhere that is not this page. `My Journal` is the reader's
     // own entries, which have nothing to do with the chunk that failed.
-    expect(screen.getByRole('link', { name: 'My journey' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My Journal' })).toBeInTheDocument();
   });
 });
 
