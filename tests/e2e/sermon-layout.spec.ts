@@ -3,10 +3,15 @@
  *
  * jsdom computes no layout, so the unit tests can only hold the RULE. The
  * claims that need a browser are the ones about the result: that the two
- * actions really are the same width, that either one alone really does fill
- * the row, and — the one that is a guess until it is measured — that the 10rem
- * floor is enough for the longest label at the default text size and not
- * enough at 200%, which is where the row has to stack.
+ * actions really are the same width where they fit, that either one alone
+ * really does fill the row, and — the one that is a guess until it is measured
+ * — that no label is ever squeezed onto a second line.
+ *
+ * That last one is why this file sweeps widths instead of asserting one. The
+ * floor was first written as a length in `rem`, measured here on macOS, where
+ * it was correct; CI's Linux font is wider and wrapped both labels. A length
+ * in `rem` is a claim about a font it cannot see, so the floor is in `ch` and
+ * this file re-measures it at 320, 390, 768 and 1280, and at 200% text.
  *
  * The deployed web build offers no scanner (`scan-notes.spec.ts` holds that
  * line on purpose), so the live sermon screen has one action in the row. That
