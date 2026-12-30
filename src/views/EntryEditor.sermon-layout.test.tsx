@@ -117,7 +117,7 @@ describe('a sermon note puts the two ways in first, side by side', () => {
     const row = actionRow(container);
     expect(row, 'the two actions are not in a shared row').not.toBeNull();
     const buttons = [...row!.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    expect(buttons).toEqual(['Import church notes', 'Scan notes']);
+    expect(buttons).toEqual(['Import notes', 'Scan notes']);
   });
 
   it('gives Import the whole row when the device cannot scan', async () => {
@@ -126,7 +126,7 @@ describe('a sermon note puts the two ways in first, side by side', () => {
 
     const row = actionRow(container)!;
     expect(row.children).toHaveLength(1);
-    expect(row.querySelector('button')!.textContent?.trim()).toBe('Import church notes');
+    expect(row.querySelector('button')!.textContent?.trim()).toBe('Import notes');
     // Absent, not disabled: the row has one column and the button fills it.
     expect(screen.queryByRole('button', { name: 'Scan notes' })).toBeNull();
   });
@@ -167,7 +167,7 @@ describe('then the passage, then the topic — in the DOM, not only on screen', 
     await ready();
 
     const [importIn, scanIn, passage, topic, notes] = readingOrder(container, [
-      screen.getByRole('button', { name: 'Import church notes' }),
+      screen.getByRole('button', { name: 'Import notes' }),
       screen.getByRole('button', { name: 'Scan notes' }),
       screen.getByLabelText('Add a passage'),
       screen.getByLabelText('Add a topic'),
@@ -240,7 +240,7 @@ describe('focus mode keeps the writing surface, which is what it is for', () => 
     const row = actionRow(container);
     expect(row, 'focus mode lost the sermon row').not.toBeNull();
     expect([...row!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
-      'Import church notes',
+      'Import notes',
       'Scan notes',
     ]);
   });
@@ -256,7 +256,7 @@ describe('the arrangement is the sermon’s alone', () => {
     expect(actionRow(container), `a ${kind} was given the sermon row`).toBeNull();
     // The quiet way in stays, neutrally worded.
     expect(screen.getByRole('button', { name: /Import notes/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Import church notes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import notes' })).toBeNull();
 
     // And Scan stays where it always was: beside the writing, below Notes.
     const [scanIn, notes] = readingOrder(container, [

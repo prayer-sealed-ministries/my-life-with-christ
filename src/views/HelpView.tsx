@@ -129,7 +129,7 @@ export default function HelpView() {
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           If your church hands out notes, you can bring the file straight into an entry:{' '}
-          <strong>Import church notes</strong>, on a new entry. A <strong>.txt</strong>,{' '}
+          <strong>Import notes</strong>, on a new entry. A <strong>.txt</strong>,{' '}
           <strong>.md</strong>, <strong>.json</strong> sermon-notes file, or a{' '}
           <strong>.pdf</strong> that contains real text. You see what was read before anything is
           added, and nothing is saved until you save the entry.

@@ -177,7 +177,15 @@ describe('undo', () => {
     await screen.findByText(/until you reload or close the app/);
   });
 
-  it('can be dismissed, and then the entry stays gone', async () => {
+  /*
+    Named "Keep deleted" rather than "Dismiss".
+
+    The export reminder on this screen has a Dismiss of its own, so a query
+    for "Dismiss" matched one or two controls depending on which banner was
+    up — which is why this test failed intermittently under a full-suite run
+    and passed alone. The ambiguity was real for a reader too.
+  */
+  it('can be kept deleted, and then the entry stays gone', async () => {
     await seed(['ZZ One']);
     mount();
     await screen.findByText('ZZ One');
@@ -187,7 +195,7 @@ describe('undo', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Yes, delete' }));
 
     await screen.findByText('1 entry deleted.');
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep deleted' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
     expect(await db.listEntries()).toHaveLength(0);
   });

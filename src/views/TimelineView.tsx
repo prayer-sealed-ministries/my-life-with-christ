@@ -23,7 +23,7 @@ import { Button, EmptyState, LiveRegion, Spinner, Tag } from '../components/ui';
 import { KIND_LABELS } from '../export/context';
 import { exportReminder } from '../export/reminder';
 import { formatDay, formatMonth, localDate } from '../lib/dates';
-import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
+import { ENTRY_KIND_LABELS, KIND_COUNT_WORDS } from '../lib/entry-kinds';
 import { filterJournal, journalTabs, MIN_QUERY, type JournalTab } from '../lib/journal-filter';
 import {
   deletedMessage,
@@ -244,6 +244,32 @@ function ExportReminderBanner({
  * catch, and it is the reason this is a function with its own tests rather
  * than a template literal in the middle of a view.
  */
+/**
+ * What an empty result says, when the journal itself is not empty.
+ *
+ * Built from the counting words rather than the type name: a label is "Sermon
+ * Notes" and a count is "7 sermon notes", and running the two together gave
+ * "None of your 7 sermon notes entries", which is both wrong and slightly
+ * insulting to read.
+ */
+function noMatchMessage(inTab: number, tab: JournalTab): string {
+  if (inTab === 0) {
+    return tab === 'all'
+      ? 'You have not written anything yet.'
+      : `You have not written any ${KIND_COUNT_WORDS[tab].many} yet.`;
+  }
+  const what =
+    tab === 'all'
+      ? inTab === 1
+        ? 'entry'
+        : 'entries'
+      : inTab === 1
+        ? KIND_COUNT_WORDS[tab].one
+        : KIND_COUNT_WORDS[tab].many;
+  // "None of your 1 sermon note matches" / "None of your 7 sermon notes match".
+  return `None of your ${inTab} ${what} ${inTab === 1 ? 'matches' : 'match'} those words.`;
+}
+
 function countMessage(shown: number, total: number, tab: JournalTab, query: string): string {
   const noun = (n: number) => (n === 1 ? 'entry' : 'entries');
   if (tab === 'all' && query.trim().length < MIN_QUERY) {
@@ -404,6 +430,16 @@ export default function TimelineView() {
             <Button variant="primary" onClick={() => void undo()}>
               Undo
             </Button>
+            {/*
+              "Keep deleted", not "Dismiss".
+
+              The export reminder on this same screen already has a Dismiss
+              button, and two controls with one name is ambiguous for everyone
+              — a screen-reader user hears "Dismiss, button" twice with
+              nothing to tell them apart, and a test asking for "Dismiss"
+              matched one or two of them depending on which banner happened to
+              be up. It also says what it does: the entry stays gone.
+            */}
             <Button
               variant="ghost"
               onClick={() => {
@@ -411,7 +447,7 @@ export default function TimelineView() {
                 setUndoable(null);
               }}
             >
-              Dismiss
+              Keep deleted
             </Button>
           </div>
         </div>
@@ -536,17 +572,7 @@ export default function TimelineView() {
 
         {!loading && entries.length > 0 && shown.entries.length === 0 ? (
           <EmptyState title="Nothing here matches">
-            <p>
-              {shown.inTab === 0
-                ? `You have not written anything filed as ${
-                    activeTab === 'all' ? 'this' : ENTRY_KIND_LABELS[activeTab].toLowerCase()
-                  } yet.`
-                : `None of your ${shown.inTab} ${
-                    activeTab === 'all'
-                      ? shown.inTab === 1 ? 'entry' : 'entries'
-                      : `${ENTRY_KIND_LABELS[activeTab].toLowerCase()} ${shown.inTab === 1 ? 'entry' : 'entries'}`
-                  } matches those words.`}
-            </p>
+            <p>{noMatchMessage(shown.inTab, activeTab)}</p>
             {/* The way out, said rather than left to be worked out. An empty
                 list with no explanation reads as a lost journal. */}
             <p className="mt-2">

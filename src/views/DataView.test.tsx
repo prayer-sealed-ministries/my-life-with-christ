@@ -235,7 +235,7 @@ describe('DataView', () => {
     const partial = await screen.findByRole('button', { name: 'Export the selected part' });
     expect(partial).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText('Sermon'));
+    fireEvent.click(screen.getByLabelText('Sermon Notes'));
     expect(screen.getByRole('button', { name: 'Export the selected part' })).toBeEnabled();
 
     expect(

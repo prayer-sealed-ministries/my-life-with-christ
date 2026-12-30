@@ -412,7 +412,7 @@ describe('renderExportNote', () => {
     expect(text).toContain('1 January 2020 through 31 December 2021');
     expect(text).toContain('Genesis and Mark');
     expect(text).toContain('Grief');
-    expect(text).toContain('Sermon and Letter');
+    expect(text).toContain('Sermon Notes and Letter');
     expect(text).toMatch(/for descendants/);
   });
 

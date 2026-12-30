@@ -97,7 +97,7 @@ test('one action fills the row, rather than sitting beside a gap', async ({ page
 
   const row = page.locator(ROW);
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole('button', { name: 'Import church notes' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Import notes', exact: true })).toBeVisible();
 
   const [only] = await boxes(page);
   const rowBox = (await row.boundingBox())!;
@@ -235,7 +235,7 @@ test('what a reader meets first is what a keyboard meets first', async ({ page }
     };
     const named: Array<[string, Element | null]> = [
       ['import', [...document.querySelectorAll('button')].find(
-        (button) => button.textContent?.trim() === 'Import church notes') ?? null],
+        (button) => button.textContent?.trim() === 'Import notes') ?? null],
       ['passage', byLabel('Add a passage')],
       ['topic', byLabel('Add a topic')],
       ['notes', byLabel('Notes')],

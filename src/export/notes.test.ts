@@ -249,7 +249,7 @@ describe('front matter', () => {
     expect(front).not.toHaveProperty('place');
     expect(front).not.toHaveProperty('speaker');
     // The body reached the same conclusion, so the two halves cannot disagree.
-    expect(bodyOf(note)).toContain('Sermon · 12 April 2026\n');
+    expect(bodyOf(note)).toContain('Sermon Notes · 12 April 2026\n');
   });
 
   it('always writes the fields an entry is required to have, empty or not', () => {
@@ -336,7 +336,7 @@ describe('the human part', () => {
 
     expect(bodyOf(note)).toContain('# The Beatitudes');
     expect(bodyOf(note)).toContain(
-      'Sermon · 12 April 2026 · at First Baptist, Tallahassee, FL · Speaker: Bill Smith · Series: Sermon on the Mount',
+      'Sermon Notes · 12 April 2026 · at First Baptist, Tallahassee, FL · Speaker: Bill Smith · Series: Sermon on the Mount',
     );
   });
 
@@ -349,7 +349,7 @@ describe('the human part', () => {
     );
 
     expect(note).toContain('# Line one line two\n');
-    expect(note).toContain('Sermon · 12 April 2026 · at the back porch');
+    expect(note).toContain('Sermon Notes · 12 April 2026 · at the back porch');
   });
 
   it('keeps notes and reflection apart, verbatim', () => {

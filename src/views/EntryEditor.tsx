@@ -2582,7 +2582,13 @@ export default function EntryEditor({
                 id={focusKindId}
                 value={form.kind}
                 onChange={(event) => update('kind', event.target.value as EntryKind)}
-                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
+                /* `max-[19rem]:px-1`: at 320px with the reader's text
+                   doubled this control gets a line to itself and needs every
+                   pixel of it. "Sermon Notes" needs 252px of what was 240,
+                   and the padding is the only part of that which is not the
+                   word itself. Measured by `focus.spec.ts`, which failed on
+                   the rename before this existed. */
+                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full max-[19rem]:px-1 min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
               >
                 {kindLabels}
               </select>
@@ -2759,8 +2765,15 @@ export default function EntryEditor({
             <div>
               <ActionRow>
                 {!form.sourceMaterial ? (
+                  /* "Import notes", not "Import church notes".
+
+                     Measured: the longer label needed 168px of a 169px column
+                     at 390px, so the row stacked on a phone rather than
+                     putting the two ways in side by side — which is what the
+                     arrangement is for. The line underneath still says whose
+                     notes they are. */
                   <Button className="w-full" onClick={() => setImportingNotes(true)}>
-                    Import church notes
+                    Import notes
                   </Button>
                 ) : null}
                 {scanner.supported ? (
@@ -2780,7 +2793,7 @@ export default function EntryEditor({
           ) : null
         ) : !form.sourceMaterial ? (
           /*
-            Quiet on every other kind. Offering "Import church notes" above an
+            Quiet on every other kind. Offering a prominent import above an
             empty prayer is the app guessing wrong about what somebody came to
             do, in the largest control on the screen — but the unusual case is
             real, and a person who does have a file for a reflection should not

@@ -97,7 +97,7 @@ async function choosePdfWithAnUnreadablePage() {
 
 async function openImport() {
   await notesBox();
-  fireEvent.click(screen.getByRole('button', { name: 'Import church notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import notes' }));
   await screen.findByLabelText('Sermon notes file');
 }
 
