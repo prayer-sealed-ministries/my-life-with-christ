@@ -115,7 +115,7 @@ export default function BrowseView() {
             →
           </span>
         </Link>
-        <span className="ml-2 text-sm text-ink-soft">
+        <span className="measure block text-sm text-ink-soft">
           Forty themes, each gathering the passages that speak to it.
         </span>
       </p>
