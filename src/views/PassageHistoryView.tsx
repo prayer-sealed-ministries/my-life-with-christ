@@ -16,7 +16,6 @@ import { useEffect, useMemo } from 'react';
 import { Link, useRouter } from '../app/router';
 import { useStorageQuery } from '../app/storage';
 import { EmptyState, Spinner } from '../components/ui';
-import { KIND_LABELS } from '../export/context';
 import { formatDay } from '../lib/dates';
 import {
   excerptFor,
@@ -26,6 +25,7 @@ import {
 } from '../lib/passage-history';
 import { parseReferenceQuery, refLabel } from '../lib/search';
 import { useSectionsOptional, type Sections } from '../app/sections';
+import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import type { Entry, ScriptureRef } from '../types';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2';
@@ -106,7 +106,7 @@ function MomentCard({
 
       <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft">
         <time dateTime={entry.date}>{formatDay(entry.date)}</time>
-        <span>{KIND_LABELS[entry.kind] ?? entry.kind}</span>
+        <span>{ENTRY_KIND_LABELS[entry.kind] ?? entry.kind}</span>
         {anchors.map((anchor) => (
           <span key={`${anchor.chapterStart}:${anchor.verseStart}-${anchor.chapterEnd}:${anchor.verseEnd}`}>
             <span className="sr-only">Attached to: </span>

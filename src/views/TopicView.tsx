@@ -24,15 +24,8 @@ import { useStorageQuery } from '../app/storage';
 import { EmptyState, Spinner, Tag } from '../components/ui';
 import { BOOK_NAMES } from '../lib/canon';
 import { formatRef, resolveTopicEntries } from '../lib/passages';
-import type { Entry, EntryKind, ScriptureRef } from '../types';
-
-const KIND_LABELS: Record<EntryKind, string> = {
-  sermon: 'Sermon',
-  reading: 'Reading',
-  prayer: 'Prayer',
-  reflection: 'Reflection',
-  letter: 'Letter',
-};
+import type { Entry, ScriptureRef } from '../types';
+import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 
 const LINK =
   'underline decoration-line-strong underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2';
@@ -267,7 +260,7 @@ export default function TopicView({ topicId }: { topicId: string }) {
                   {/* An entry imported from a newer version can carry a kind this
                       build has no label for. Show the raw kind rather than an
                       empty badge, which would read as no kind at all. */}
-                  <Tag>{KIND_LABELS[entry.kind] ?? entry.kind}</Tag>
+                  <Tag>{ENTRY_KIND_LABELS[entry.kind] ?? entry.kind}</Tag>
                 </span>
               </Link>
             </li>

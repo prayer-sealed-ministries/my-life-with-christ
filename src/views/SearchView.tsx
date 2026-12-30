@@ -18,7 +18,6 @@ import { useSectionsOptional, type Sections } from '../app/sections';
 import { Link, useRouter, type Route } from '../app/router';
 import { useStorageQuery } from '../app/storage';
 import { EmptyState, Field, LiveRegion, Spinner } from '../components/ui';
-import { KIND_LABELS } from '../export/context';
 import { formatDay } from '../lib/dates';
 import { ENTRY_KINDS, ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import {
@@ -197,7 +196,7 @@ function EntryResult({ hit }: { hit: SearchHit }) {
   // An unknown kind falls back to the raw value rather than vanishing from the
   // line, the same way the timeline treats it.
   const meta = [
-    KIND_LABELS[entry.kind] ?? entry.kind,
+    ENTRY_KIND_LABELS[entry.kind] ?? entry.kind,
     formatDay(entry.date),
     entry.speaker,
     entry.place,

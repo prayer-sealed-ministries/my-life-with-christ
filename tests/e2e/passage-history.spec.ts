@@ -83,9 +83,14 @@ test('A — a passage gathers its moments, oldest first, each named by its kind'
   await expect(moments(page).nth(1)).toContainText('Abiding in Christ');
   await expect(moments(page).nth(2)).toContainText('A prayer to abide');
 
-  // Every kind present, under the canonical labels.
-  await expect(moments(page).nth(0)).toContainText('Reading');
-  await expect(moments(page).nth(1)).toContainText('Sermon');
+  // Every kind present, under the canonical labels — the app's, which are the
+  // words on the screen, rather than the export's.
+  //
+  // Spelled in full on purpose. "Reading" also appears in the first moment's
+  // own title ("Reading the vine"), so the short form passed whatever the kind
+  // label said, and "Sermon" is a prefix of "Sermon Notes".
+  await expect(moments(page).nth(0)).toContainText('Bible reading');
+  await expect(moments(page).nth(1)).toContainText('Sermon Notes');
   await expect(moments(page).nth(2)).toContainText('Prayer');
 
   // Years, in order, with no empty ones invented between them.
