@@ -75,8 +75,14 @@ describe('a prayer is one box and a few facts', () => {
   it('asks nothing about a sermon', async () => {
     mount('prayer');
     await ready('Prayer');
-    // Helper text that fits the kind.
+    // Helper text that fits the kind — all of it, not only the box's own
+    // hint. The page's invitation said "Write the notes now" and the reason
+    // Save was disabled said "write a note, a reflection, or a title first",
+    // both above a sheet with no notes box on it.
     expect(document.body.textContent).not.toContain('What was taught');
+    expect(document.body.textContent).not.toContain('Write the notes now');
+    expect(document.body.textContent).toContain('Write the prayer now');
+    expect(document.body.textContent).toContain('write your prayer, or a title first');
     expect(screen.queryByLabelText('Speaker')).toBeNull();
     expect(screen.queryByLabelText('Series')).toBeNull();
   });
@@ -87,6 +93,14 @@ describe('a reflection is the same, with its own box', () => {
     mount('reflection');
     await ready('Reflection');
     expect(boxLabels()).toEqual(['Reflection']);
+  });
+
+  it('is invited to write a reflection, not notes', async () => {
+    mount('reflection');
+    await ready('Reflection');
+    expect(document.body.textContent).toContain('Write the reflection now');
+    expect(document.body.textContent).not.toContain('Write the notes now');
+    expect(document.body.textContent).toContain('write your reflection, or a title first');
   });
 });
 
