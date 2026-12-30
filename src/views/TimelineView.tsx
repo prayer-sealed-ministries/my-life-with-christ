@@ -25,6 +25,13 @@ import { exportReminder } from '../export/reminder';
 import { formatDay, formatMonth, localDate } from '../lib/dates';
 import { ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import { filterJournal, journalTabs, MIN_QUERY, type JournalTab } from '../lib/journal-filter';
+import {
+  deletedMessage,
+  forgetDeleted,
+  peekDeleted,
+  rememberDeleted,
+  takeDeleted,
+} from '../lib/recently-deleted';
 import { markdownToPlainText } from '../lib/markdown';
 import type { Entry } from '../types';
 
@@ -124,7 +131,17 @@ function groupByMonth(entries: Entry[]): YearGroup[] {
 
 const LINK_BUTTON = `inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-medium transition-colors ${FOCUS}`;
 
-function EntryRow({ entry }: { entry: Entry }) {
+function EntryRow({
+  entry,
+  selecting,
+  selected,
+  onToggle,
+}: {
+  entry: Entry;
+  selecting: boolean;
+  selected: boolean;
+  onToggle: (id: string) => void;
+}) {
   // An unknown kind falls back to the raw value: an entry written by a newer
   // version should still say what it is rather than losing the field.
   const meta = [
@@ -135,12 +152,8 @@ function EntryRow({ entry }: { entry: Entry }) {
   ].filter((part): part is string => Boolean(part));
   const preview = excerpt(entry.notes);
 
-  return (
-    <li>
-      <Link
-        to={{ name: 'entry', id: entry.id }}
-        className={`block rounded-card border border-line bg-surface p-4 transition-colors hover:bg-raised ${FOCUS}`}
-      >
+  const body = (
+    <>
         <span className={`block font-medium text-ink ${WRAP}`}>
           {entry.title || 'Untitled entry'}
         </span>
@@ -159,6 +172,39 @@ function EntryRow({ entry }: { entry: Entry }) {
             <Tag>For my family</Tag>
           </span>
         ) : null}
+    </>
+  );
+
+  const card = 'block rounded-card border border-line bg-surface p-4 transition-colors';
+
+  /*
+    While selecting, the card is a checkbox and not a link.
+
+    Not a link WITH a checkbox beside it: a row that both opens an entry and
+    ticks it is a row where the wrong one happens, and on a phone the two
+    targets would be a few millimetres apart. The whole card is the label, so
+    the target is the card.
+  */
+  if (selecting) {
+    return (
+      <li>
+        <label className={`${card} flex cursor-pointer items-start gap-3 hover:bg-raised`}>
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(entry.id)}
+            className="mt-1 size-5 shrink-0"
+          />
+          <span className="min-w-0 flex-1">{body}</span>
+        </label>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <Link to={{ name: 'entry', id: entry.id }} className={`${card} hover:bg-raised ${FOCUS}`}>
+        {body}
       </Link>
     </li>
   );
@@ -207,7 +253,7 @@ function countMessage(shown: number, total: number, tab: JournalTab, query: stri
 }
 
 export default function TimelineView() {
-  const { settings, updateSettings } = useStorage();
+  const { settings, updateSettings, storage, touch } = useStorage();
   const { data: entries, loading } = useStorageQuery<Entry[]>(
     (storage) => storage.listEntries(),
     [],
@@ -217,6 +263,12 @@ export default function TimelineView() {
   const [tab, setTab] = useState<JournalTab>('all');
   const [query, setQuery] = useState('');
   const searchId = useId();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [undoable, setUndoable] = useState(() => peekDeleted());
+  const [failure, setFailure] = useState('');
 
   const tabs = useMemo(() => journalTabs(entries), [entries]);
   const shown = useMemo(() => filterJournal(entries, tab, query), [entries, tab, query]);
@@ -232,6 +284,71 @@ export default function TimelineView() {
   const activeTab = tabs.some((option) => option.tab === tab) ? tab : 'all';
 
   const years = useMemo(() => groupByMonth(shown.entries), [shown.entries]);
+
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+    setConfirming(false);
+  };
+
+  /*
+    Read first, then delete.
+
+    The entries are read back before they go, because an undo has to restore
+    what was there — the same id, the same timestamps, the same anchors — and
+    after `deleteEntry` there is nothing left to read. `putEntries` writes them
+    verbatim, so Undo restores the entry rather than a copy of it.
+
+    Anything that cannot be read is not deleted. Deleting an entry that could
+    not be held would be a delete with no undo, offered under a banner that
+    says there is one.
+  */
+  const deleteSelected = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setFailure('');
+    try {
+      const ids = [...selected];
+      const held: Entry[] = [];
+      for (const id of ids) {
+        const entry = await storage.getEntry(id);
+        if (entry) held.push(entry);
+      }
+      for (const entry of held) await storage.deleteEntry(entry.id);
+      rememberDeleted(held);
+      setUndoable(peekDeleted());
+      stopSelecting();
+      touch();
+    } catch {
+      setFailure('Nothing was deleted. Your journal is unchanged.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const undo = async () => {
+    const batch = takeDeleted();
+    setUndoable(null);
+    if (!batch) return;
+    try {
+      await storage.putEntries(batch.entries);
+      touch();
+    } catch {
+      // Put it back on offer rather than swallowing it: the entries are still
+      // in memory, and a reader who sees the banner return knows to try again.
+      rememberDeleted(batch.entries, batch.at);
+      setUndoable(peekDeleted());
+      setFailure('That could not be put back. Try Undo again.');
+    }
+  };
   const reminder = exportReminder(settings, entries.length);
   const showReminder = !loading && reminder.show && !dismissed;
 
@@ -267,6 +384,45 @@ export default function TimelineView() {
         — and claiming it without honouring it is worse for a screen-reader
         user than not claiming it: the promise is announced and then broken.
       */}
+      {/*
+        The undo offer.
+
+        It survives moving between screens, because deleting from the editor
+        lands the reader here — and it does not survive a reload, which is said
+        plainly rather than implied. An offer that quietly expires is worse
+        than one that never appeared.
+      */}
+      {undoable ? (
+        <div className="mt-4 rounded-card border border-line-strong bg-raised p-4">
+          <p className="text-sm text-ink">
+            {deletedMessage(undoable.entries.length)}{' '}
+            <span className="text-ink-soft">
+              Undo is available until you reload or close the app.
+            </span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button variant="primary" onClick={() => void undo()}>
+              Undo
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                forgetDeleted();
+                setUndoable(null);
+              }}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {failure ? (
+        <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">
+          {failure}
+        </p>
+      ) : null}
+
       {!loading && entries.length > 0 ? (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show">
           {tabs.map((option) => {
@@ -286,6 +442,57 @@ export default function TimelineView() {
               </Button>
             );
           })}
+        </div>
+      ) : null}
+
+      {/*
+        Selecting, and the confirm that follows it.
+
+        Two steps, both on the page, like the editor's own delete.
+        `window.confirm` blocks the whole tab and reads badly on a phone.
+      */}
+      {!loading && entries.length > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {!selecting ? (
+            <Button size="compact" onClick={() => setSelecting(true)}>
+              Select entries
+            </Button>
+          ) : confirming ? (
+            <>
+              <p className="text-sm text-ink">
+                Delete {selected.size === 1 ? 'this entry' : `these ${selected.size} entries`}?
+              </p>
+              <Button variant="danger" disabled={deleting} onClick={() => void deleteSelected()}>
+                {deleting ? 'Deleting…' : 'Yes, delete'}
+              </Button>
+              <Button disabled={deleting} onClick={() => setConfirming(false)}>
+                Keep them
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="danger"
+                size="compact"
+                disabled={selected.size === 0}
+                onClick={() => setConfirming(true)}
+              >
+                Delete {selected.size > 0 ? `(${selected.size})` : ''}
+              </Button>
+              <Button size="compact" onClick={stopSelecting}>
+                Cancel
+              </Button>
+              {/* Said out loud, because a count a reader can only get by
+                  counting ticks is a count they will not get. */}
+              <LiveRegion
+                message={
+                  selected.size === 0
+                    ? 'No entries selected.'
+                    : `${selected.size} selected.`
+                }
+              />
+            </>
+          )}
         </div>
       ) : null}
 
@@ -404,7 +611,13 @@ export default function TimelineView() {
                 </h3>
                 <ul className="mt-2 space-y-3">
                   {month.entries.map((entry) => (
-                    <EntryRow key={entry.id} entry={entry} />
+                    <EntryRow
+                      key={entry.id}
+                      entry={entry}
+                      selecting={selecting}
+                      selected={selected.has(entry.id)}
+                      onToggle={toggle}
+                    />
                   ))}
                 </ul>
               </section>
