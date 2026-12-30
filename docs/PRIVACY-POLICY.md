@@ -139,5 +139,5 @@ important will be described in the release notes.
 
 ## Contact
 
-support@prayersealed.org
-Prayer Sealed Ministries, Inc.
+- support@prayersealed.org
+- Prayer Sealed Ministries, Inc.
