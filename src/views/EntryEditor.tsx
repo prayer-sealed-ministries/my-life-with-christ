@@ -76,6 +76,7 @@ import {
   type PassageMatch,
 } from '../lib/passage-search';
 import { ENTRY_KIND_LABELS, kindChoices, resolveEntryKind } from '../lib/entry-kinds';
+import { rememberDeleted } from '../lib/recently-deleted';
 import { formatDay } from '../lib/dates';
 import { describeProvenance } from '../lib/provided-notes';
 import { SermonNotesImport } from './SermonNotesImport';
@@ -1884,7 +1885,19 @@ export default function EntryEditor({
     const operation = (async () => {
       try {
         await deletingWriter?.settled();
+        /*
+          Read it before it goes, so My Journal can offer to put it back.
+
+          The same holder the journal's own delete uses, so the two agree
+          about what an undo restores: `putEntries` writes the entry back
+          verbatim — same id, same timestamps, same anchors — and after
+          `deleteEntry` there would be nothing left to read. An entry that
+          cannot be read is still deleted; it simply is not offered back,
+          which is better than a banner promising an undo that is not there.
+        */
+        const held = await storage.getEntry(entryId).catch(() => undefined);
         await storage.deleteEntry(entryId);
+        rememberDeleted(held ? [held] : []);
         touch();
         showNotice('Entry deleted');
         // A later route owns navigation now, even though the earlier confirmed
@@ -3250,8 +3263,8 @@ export default function EntryEditor({
           {confirmingDelete ? (
             <div className="mt-2">
               <p className="text-sm text-ink-soft">
-                Delete this entry for good? It is not in the export unless you have already made
-                one, and this cannot be undone.
+                Delete this entry? It is not in the export unless you have already made one.
+                My Journal will offer to put it back until you reload or close the app.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button
