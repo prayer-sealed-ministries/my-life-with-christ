@@ -76,17 +76,36 @@ function renderBook(bookId: string, provider = newProvider()) {
 
 const GENESIS_SEGMENTS = segmentsForBook('genesis');
 
+/**
+ * The links in the Passages list, and nothing else on the page.
+ *
+ * The chapter list added in December links to passages as well — by design,
+ * since a chapter number is a way into the same page — so "every link that
+ * looks like a passage" stopped meaning "every passage in the list".
+ */
+/** One row of the Passages list, by the segment it links to. */
+function passageLink(bookId: string, segmentId: string): HTMLElement | null {
+  const list = screen.getByRole('list', { name: /^Passages/ });
+  return list.querySelector(`a[href="#/passage/${bookId}/${segmentId}"]`);
+}
+
+function passageLinks(): HTMLElement[] {
+  const list = screen.getByRole('list', { name: /^Passages/ });
+  return [...list.querySelectorAll('a')].filter((link) =>
+    link.getAttribute('href')?.startsWith('#/passage/'),
+  );
+}
+
 describe('BookView', () => {
   it('names the book and links every segment to its passage', async () => {
     renderBook('genesis');
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    // Scoped to passage links: the view also carries topic chips, and counting
-    // every anchor on the page would break whenever a neighbouring section
-    // gained one.
-    const links = screen
-      .getAllByRole('link')
-      .filter((link) => link.getAttribute('href')?.startsWith('#/passage/'));
+    // Scoped to the passages LIST: the view also carries topic chips and a
+    // chapter list, both of which link to passages too, and counting every
+    // anchor on the page would break whenever a neighbouring section gained
+    // one.
+    const links = passageLinks();
 
     expect(links).toHaveLength(GENESIS_SEGMENTS.length);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
@@ -103,6 +122,7 @@ describe('BookView', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Topics in this book',
+      'Chapters (50 chapters)',
       `Passages (${GENESIS_SEGMENTS.length} passages)`,
     ]);
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
@@ -131,9 +151,7 @@ describe('BookView', () => {
     renderBook('genesis');
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    const links = screen
-      .getAllByRole('link')
-      .filter((link) => link.getAttribute('href')?.startsWith('#/passage/'));
+    const links = passageLinks();
     GENESIS_SEGMENTS.forEach((segment, index) => {
       const title = segmentTitle(segment);
       expect(links[index]).toHaveTextContent(title);
@@ -203,9 +221,7 @@ describe('BookView', () => {
     renderBook('genesis');
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    const links = screen
-      .getAllByRole('link')
-      .filter((link) => link.getAttribute('href')?.startsWith('#/passage/'));
+    const links = passageLinks();
     expect(links).toHaveLength(50);
     expect(links[0]).toHaveTextContent('Genesis 1');
     expect(links[0]).toHaveAttribute('href', '#/passage/genesis/genesis-1');
@@ -248,7 +264,7 @@ describe('BookView', () => {
     renderBook('genesis', provider);
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    const link = document.querySelector(`a[href="#/passage/genesis/${target.id}"]`);
+    const link = passageLink('genesis', target.id);
     await waitFor(() => expect(link).toHaveTextContent('2 journal entries'));
 
     // The neighbour is untouched: it does not overlap the anchored range.
@@ -295,7 +311,7 @@ describe('BookView', () => {
     renderBook('genesis', provider);
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    const link = document.querySelector(`a[href="#/passage/genesis/${target!.id}"]`);
+    const link = passageLink('genesis', target!.id);
     await waitFor(() => expect(link).toHaveTextContent('1 journal entry'));
   });
 
@@ -317,7 +333,7 @@ describe('BookView', () => {
     renderBook('genesis', provider);
     await screen.findByRole('heading', { level: 1, name: 'Genesis' });
 
-    const link = document.querySelector(`a[href="#/passage/genesis/${target.id}"]`);
+    const link = passageLink('genesis', target.id);
     await waitFor(() => expect(link).toHaveTextContent('1 journal entry'));
   });
 
@@ -352,11 +368,7 @@ describe('BookView', () => {
     expect(status).not.toHaveTextContent('No journal entries in Genesis yet.');
 
     // The book is still fully browsable; only the counts are in doubt.
-    expect(
-      screen
-        .getAllByRole('link')
-        .filter((link) => link.getAttribute('href')?.startsWith('#/passage/')),
-    ).toHaveLength(GENESIS_SEGMENTS.length);
+    expect(passageLinks()).toHaveLength(GENESIS_SEGMENTS.length);
   });
 
   it('says plainly when a book id is unknown, and offers the way back', async () => {

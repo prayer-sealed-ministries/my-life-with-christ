@@ -16,7 +16,9 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Spinner } from '../components/ui';
 import { canonBooks } from '../app/data';
 import { useSections } from '../app/sections';
-import { Link } from '../app/router';
+import { Link, useRouter } from '../app/router';
+import { parseReferenceQuery, refLabel } from '../lib/search';
+import { passageRouteFor } from '../lib/passage-route';
 import { Button, EmptyState, Field, LiveRegion } from '../components/ui';
 
 /** A number is never shown without its noun, and never with the wrong one. */
@@ -44,7 +46,8 @@ export default function BrowseView() {
   const divisions = useSections();
   const [filter, setFilter] = useState('');
   const headingId = useId();
-  const searchRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLFormElement>(null);
+  const { navigate } = useRouter();
 
   const needle = normalize(filter);
   const matched = useMemo(
@@ -59,6 +62,25 @@ export default function BrowseView() {
     { key: 'OT', label: 'Old Testament', books: matched.filter((book) => book.testament === 'OT') },
     { key: 'NT', label: 'New Testament', books: matched.filter((book) => book.testament === 'NT') },
   ];
+
+  /*
+    What was typed, read as a reference.
+
+    "John 3" and "1 Sam 17:4" are how people say where they are, and this
+    field used to answer both with "no book matches" — it compared the text
+    with book NAMES, and a name never has a number after it. The same parser
+    the search box uses answers it here, so one spelling cannot work in one
+    place and fail in the other.
+  */
+  const typedRef = useMemo(() => {
+    // Only when a PLACE was named, not merely a book. "1 Samuel" is already
+    // served by the list below — one tap on the book — and offering "Go to
+    // 1 Samuel 1" beside it would be two answers to one question, with the
+    // wrong one first.
+    const cleaned = filter.trim().replace(/[.,]$/, '');
+    if (!/\d\s*$/.test(cleaned)) return null;
+    return parseReferenceQuery(cleaned);
+  }, [filter]);
 
   // After every hook, so the hook order cannot change between renders. The
   // list of 66 books is versification and is ready immediately; what waits is
@@ -120,21 +142,52 @@ export default function BrowseView() {
         </span>
       </p>
 
-      <div
+      <form
         ref={searchRef}
         role="search"
         className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          // Enter on a reference goes there. Enter on a book name does not
+          // guess: a filter showing one book is not the same as having chosen
+          // it, and opening something the reader did not pick is worse than
+          // doing nothing.
+          if (typedRef) navigate(passageRouteFor(typedRef, divisions));
+        }}
       >
         <Field
-          label="Find a book"
+          label="Find a book, or type a reference"
+          hint="A name like &ldquo;John&rdquo;, or a place like &ldquo;John 3&rdquo; or &ldquo;1 Sam 17:4&rdquo;."
           type="search"
           autoComplete="off"
+          enterKeyHint={typedRef ? 'go' : 'search'}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           className="flex-1"
         />
-        {filter ? <Button onClick={clearFilter}>Clear</Button> : null}
-      </div>
+        {filter ? (
+          <Button type="button" onClick={clearFilter}>
+            Clear
+          </Button>
+        ) : null}
+      </form>
+
+      {/*
+        The reference, offered as a place to go rather than acted on silently.
+
+        A link, so it can be opened in a new tab, read out as a destination,
+        and reached by anyone who would never press Enter in a search field.
+      */}
+      {typedRef ? (
+        <p className="mt-3">
+          <Link
+            to={passageRouteFor(typedRef, divisions)}
+            className="inline-flex min-h-11 items-center rounded-control border border-accent bg-accent px-4 font-medium text-accent-ink transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Go to {refLabel(typedRef)}
+          </Link>
+        </p>
+      ) : null}
 
       <LiveRegion message={announcement} />
 

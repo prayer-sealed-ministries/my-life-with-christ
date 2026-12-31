@@ -18,7 +18,7 @@
 
 import { Fragment, useMemo } from 'react';
 
-import { hasOutlines } from '../app/data';
+import { hasOutlines, versification } from '../app/data';
 import { useSections, type Sections } from '../app/sections';
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
@@ -27,6 +27,7 @@ import { BookTopicList } from '../components/TopicChips';
 import { topicsForBook } from '../lib/topic-index';
 import { BOOK_NAMES } from '../lib/canon';
 import { segmentRef } from '../lib/passages';
+import { passageRouteFor } from '../lib/passage-route';
 import { entriesAnchoredTo } from '../lib/journal-search';
 import type { Entry, PassageSegment } from '../types';
 
@@ -157,6 +158,12 @@ export default function BookView({ bookId }: { bookId: string }) {
   // Explicitly optional: the id comes from the URL and may be anything.
   const name: string | undefined = BOOK_NAMES[bookId];
   const segments = useMemo(() => sections?.segmentsForBook(bookId) ?? [], [bookId, sections]);
+  /*
+    How many chapters this book has, from versification rather than from the
+    outline layer — the list of chapters must be complete under every data
+    profile, including the one that ships no outlines at all.
+  */
+  const chapterCount = versification[bookId]?.length ?? 0;
   // Empty under `refs-only`, where the author's prose is not in the build.
   const intro = sections?.outlineBooksById.get(bookId)?.intro ?? '';
   const bookTopics = useMemo(() => topicsForBook(bookId), [bookId]);
@@ -238,7 +245,37 @@ export default function BookView({ bookId }: { bookId: string }) {
           here. Independent of the outline layer by design. */}
       <BookTopicList topics={bookTopics} headingId="book-topics" />
 
-      <h2 className="mt-8 font-serif text-xl font-semibold">
+      {/*
+        Every chapter, as a number you can press.
+
+        A book's passages are the outline's divisions, and under `public` a
+        long book has eighty of them — so "open 1 Samuel 17" meant reading a
+        list looking for the one whose range covers it. The numbers are the
+        index a reader already has in their head; each lands on whichever
+        passage holds that chapter's first verse, which under `refs-only` is
+        the chapter itself.
+      */}
+      <h2 id="chapters" className="mt-8 font-serif text-xl font-semibold">
+        Chapters{' '}
+        <span className="text-sm font-normal text-ink-soft">
+          ({countLabel(chapterCount, 'chapter', 'chapters')})
+        </span>
+      </h2>
+      <ul aria-labelledby="chapters" className="mt-3 flex flex-wrap gap-2">
+        {Array.from({ length: chapterCount }, (_, index) => index + 1).map((chapter) => (
+          <li key={chapter}>
+            <Link
+              to={passageRouteFor({ book: bookId, chapterStart: chapter, verseStart: 1 }, sections)}
+              aria-label={`${name} ${chapter}`}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control border border-line bg-surface px-3 text-ink tabular-nums transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {chapter}
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <h2 id="passages" className="mt-8 font-serif text-xl font-semibold">
         Passages{' '}
         <span className="text-sm font-normal text-ink-soft">
           ({countLabel(segments.length, 'passage', 'passages')})
@@ -268,7 +305,7 @@ export default function BookView({ bookId }: { bookId: string }) {
         </p>
       )}
 
-      <ul className="mt-4 divide-y divide-line border-y border-line">
+      <ul aria-labelledby="passages" className="mt-4 divide-y divide-line border-y border-line">
         {segments.map((segment) => (
           <SegmentItem
             sections={sections}
