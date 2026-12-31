@@ -177,6 +177,71 @@ test('a fade shows which way the journal tabs continue', async ({ page }) => {
   expect(atStart[0].painted).toContain('linear-gradient');
   expect(atStart[0].right, 'the fade is not at the right edge').toBeGreaterThan(380);
 
+  // Present is not the same as visible, and nothing above would notice the
+  // difference: a fade painted in a colour indistinguishable from what is
+  // under it passes every structural check there is. So the pixels are
+  // compared against the same pixels with the fade hidden.
+  //
+  // Measured on 2026-12-31: the two-layer fade moves the average pixel of its
+  // own area by 13.2/255 and its strongest by 218. The floors below sit under
+  // both and well above the 3/255 that a sliver of unchanged edge produces.
+  // The whole fade, not a sliver of it: how much of the edge it changes
+  // depends on which tab happens to be under it, and a narrow sample measures
+  // that accident rather than the cue.
+  const fadeBox = (await fades.first().boundingBox())!;
+  const strip = {
+    x: Math.round(fadeBox.x),
+    y: Math.round(fadeBox.y + 4),
+    width: Math.round(fadeBox.width),
+    height: Math.max(8, Math.round(fadeBox.height - 8)),
+  };
+  const shown = (await page.screenshot({ clip: strip })).toString('base64');
+  await fades.evaluateAll((nodes) => nodes.forEach((node) => { (node as HTMLElement).style.display = 'none'; }));
+  await page.waitForTimeout(120);
+  const hidden = (await page.screenshot({ clip: strip })).toString('base64');
+  await fades.evaluateAll((nodes) => nodes.forEach((node) => { (node as HTMLElement).style.display = ''; }));
+
+  const difference = await page.evaluate(async ([a, b]: string[]) => {
+    const load = (data: string) =>
+      new Promise<HTMLImageElement>((resolve) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.src = `data:image/png;base64,${data}`;
+      });
+    const pixels = (image: HTMLImageElement) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const [withFade, withoutFade] = await Promise.all([load(a), load(b)]);
+    const one = pixels(withFade);
+    const other = pixels(withoutFade);
+    let worst = 0;
+    let total = 0;
+    for (let index = 0; index < one.length; index += 4) {
+      const channel = Math.max(
+        Math.abs(one[index] - other[index]),
+        Math.abs(one[index + 1] - other[index + 1]),
+        Math.abs(one[index + 2] - other[index + 2]),
+      );
+      worst = Math.max(worst, channel);
+      total += channel;
+    }
+    return { worst, average: Math.round((total / (one.length / 4)) * 10) / 10 };
+  }, [shown, hidden]);
+
+  expect(
+    difference.worst,
+    `the fade's strongest pixel moves by only ${difference.worst}/255 — present, but not something a reader can see`,
+  ).toBeGreaterThanOrEqual(24);
+  expect(
+    difference.average,
+    `the fade moves the average pixel by ${difference.average}/255, which is a rounding error rather than a cue`,
+  ).toBeGreaterThanOrEqual(6);
+
   // Scrolled to the end, the cue must move rather than keep promising tabs
   // that are no longer that way.
   await row.evaluate((node) => { node.scrollLeft = node.scrollWidth; });

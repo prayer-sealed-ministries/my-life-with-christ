@@ -319,6 +319,32 @@ function countMessage(shown: number, total: number, tab: JournalTab, query: stri
   return `Showing ${shown} of ${total} ${noun(total)}.`;
 }
 
+/*
+  The fade over a sliding row's edge, in two layers.
+
+  The first version was one layer of the page colour, and it was invisible:
+  the tab underneath is a near-white card on a near-white page, so washing the
+  page colour over it changes nothing a reader can see. Measured on the built
+  app — the last column of pixels differed from the page background by under
+  one part in a hundred.
+
+  So the wash is paired with a shade drawn from the ink colour, which is dark
+  in the light theme and light in the dark one. The wash softens the clipped
+  words; the shade is what says there is more that way. Both end at a
+  transparent version of their own colour rather than at `transparent`, which
+  is transparent BLACK and greys the middle of a gradient on its way there.
+*/
+const EDGE_FADE = {
+  right: [
+    'linear-gradient(to left, var(--app) 10%, color-mix(in srgb, var(--app), transparent 100%))',
+    'linear-gradient(to left, color-mix(in srgb, var(--ink), transparent 80%), color-mix(in srgb, var(--ink), transparent 100%))',
+  ].join(', '),
+  left: [
+    'linear-gradient(to right, var(--app) 10%, color-mix(in srgb, var(--app), transparent 100%))',
+    'linear-gradient(to right, color-mix(in srgb, var(--ink), transparent 80%), color-mix(in srgb, var(--ink), transparent 100%))',
+  ].join(', '),
+};
+
 export default function TimelineView() {
   const { settings, updateSettings, storage, touch } = useStorage();
   const { data: entries, loading } = useStorageQuery<Entry[]>(
@@ -630,14 +656,14 @@ export default function TimelineView() {
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 left-0 w-8"
-              style={{ backgroundImage: 'linear-gradient(to right, var(--app), color-mix(in srgb, var(--app), transparent 100%))' }}
+              style={{ backgroundImage: EDGE_FADE.left }}
             />
           ) : null}
           {tabEdges.right ? (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 right-0 w-8"
-              style={{ backgroundImage: 'linear-gradient(to left, var(--app), color-mix(in srgb, var(--app), transparent 100%))' }}
+              style={{ backgroundImage: EDGE_FADE.right }}
             />
           ) : null}
         </div>
