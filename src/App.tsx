@@ -18,6 +18,7 @@ import { topicsById } from './app/data';
 
 const HomeView = lazy(() => import('./views/HomeView'));
 const BrowseView = lazy(() => import('./views/BrowseView'));
+const CheckBackupView = lazy(() => import('./views/CheckBackupView'));
 const BookView = lazy(() => import('./views/BookView'));
 const PassageView = lazy(() => import('./views/PassageView'));
 const PassageHistoryView = lazy(() => import('./views/PassageHistoryView'));
@@ -66,6 +67,8 @@ function titleFor(route: ReturnType<typeof useRouter>['route']): string {
       return 'Write';
     case 'data':
       return 'Your journal';
+    case 'checkBackup':
+      return 'Check my backup';
     case 'import':
       return 'Import notes';
     case 'legacy':
@@ -151,6 +154,8 @@ function CurrentView() {
       return <WriteView />;
     case 'data':
       return <DataView />;
+    case 'checkBackup':
+      return <CheckBackupView />;
     case 'import':
       return <ImportView />;
     case 'legacy':
