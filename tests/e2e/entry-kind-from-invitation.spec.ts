@@ -72,19 +72,32 @@ test('“Add entry for this passage” opens a reflection, filed under the passa
 
   await editorReady(page);
   await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('reflection');
-  // The passage came too: something is attached, and it is not "nothing yet".
-  await expect(page.getByText('Not attached to anything yet.')).toHaveCount(0);
+  // The passage came too, and shows as a tag that can be taken off again.
+  await expect(page.getByRole('button', { name: /^Remove / }).first()).toBeVisible();
 });
 
 test('an invitation that says sermon still opens a sermon', async ({ page }) => {
-  // The other direction. A fix that changed the default kind would satisfy
-  // both tests above and quietly turn this one into a reflection.
-  await page.goto('/#/timeline');
-  await page.getByRole('link', { name: 'New sermon note' }).first().waitFor({ state: 'visible' });
-  // `.first()`: the timeline offers the same invitation above the list and
-  // again in its empty state, and both must open a sermon.
-  await page.getByRole('link', { name: 'New sermon note' }).first().click();
+  /*
+    The other direction. A fix that changed the default kind would satisfy
+    both tests above and quietly turn this one into a reflection.
+
+    The invitation moved on 2026-12-31: every button that starts an entry says
+    "New entry" and opens the choice, so the one whose own words say SERMON is
+    the card on that page. The rule is unchanged — only an invitation that
+    says sermon opens sermon notes — and this is now where it is said.
+  */
+  await page.goto('/#/write');
+  const card = page.locator('main').getByRole('link', { name: /^Start sermon notes/ });
+  await card.waitFor({ state: 'visible' });
+  await card.click();
 
   await editorReady(page);
   await expect(page.getByLabel('Kind', { exact: true })).toHaveValue('sermon');
+
+  // And the generic one does not: it asks.
+  await page.goto('/#/timeline');
+  const generic = page.locator('main').getByRole('link', { name: 'New entry' }).first();
+  await generic.waitFor({ state: 'visible' });
+  await generic.click();
+  await expect(page).toHaveURL(/#\/write$/);
 });

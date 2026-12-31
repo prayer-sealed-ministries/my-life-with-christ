@@ -350,7 +350,7 @@ describe('the way in', () => {
     // "Prayer Sealed Ministries, Inc." and a /^Prayer/ search over everything
     // found the ministry before the card.
     const home = within(await screen.findByRole('main'));
-    const start = await home.findByRole('link', { name: /Start writing/ });
+    const start = await home.findByRole('link', { name: /New entry/ });
     expect(start.getAttribute('href'), 'Home no longer leads to the chooser').toBe('#/write');
 
     window.location.hash = '#/write';

@@ -72,6 +72,10 @@ test('the first-visit dialog traps focus and gives it back', async ({ page }) =>
   await forceTheme(page, 'light');
   await page.goto('#/');
   await page.waitForLoadState('networkidle');
+  // The view is a lazy chunk: `main` exists before its content does, and a
+  // tab walk that starts early lands on the loading placeholder, which has no
+  // focus ring because nobody can focus it on purpose.
+  await expect(page.getByRole('link', { name: /New entry/ })).toBeVisible();
 
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
@@ -159,7 +163,7 @@ test('write and save an entry using only the keyboard', async ({ page }) => {
    *
    * Two stops now, not one. Home carried a "Sermon note" card until the
    * owner's decision of 2026-12-30 took the second set of type buttons off
-   * it; the way in is "Start writing", and the kind is chosen on the page it
+   * it; the way in is "New entry", and the kind is chosen on the page it
    * opens. The property being tested is unchanged and is the one that
    * matters: a person with no mouse can get from the front page to a sermon
    * note, seeing where they are at every stop.
@@ -182,7 +186,7 @@ test('write and save an entry using only the keyboard', async ({ page }) => {
     throw new Error(`never reached ${what} by tabbing. Stops: ${seen.join(' → ')}`);
   }
 
-  await tabTo(/start writing/i, '"Start writing"');
+  await tabTo(/new entry/i, '"New entry"');
   await page.keyboard.press('Enter');
   await page.waitForURL(/#\/write$/);
   await expect(page.locator('main h1')).toBeVisible();
@@ -260,8 +264,16 @@ test('searching for a passage does not submit the entry form', async ({ page }) 
   await notes.fill('Written in the pew, not finished yet.');
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 
-  // Open Details from the keyboard: Enter on a <summary> toggles it.
-  await page.locator('details summary').first().focus();
+  /*
+    Open the passage picker from the keyboard.
+
+    It used to be inside the Details disclosure, reached by pressing Enter on a
+    <summary>. Since 2026-12-31 it is behind its own "Add passage" button, so
+    that the box somebody came to type in is on the first screen — and the
+    button is what a keyboard reaches.
+  */
+  const opener = page.getByRole('button', { name: 'Add passage' });
+  await opener.focus();
   await page.keyboard.press('Enter');
 
   const search = page.getByLabel('Add a passage');

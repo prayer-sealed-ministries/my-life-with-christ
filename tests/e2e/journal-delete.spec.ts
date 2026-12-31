@@ -36,6 +36,9 @@ test('an entry deleted from My Journal can be put straight back', async ({ page 
   await openJournal(page);
   await expect(page.getByText(ENTRY.title)).toBeVisible();
 
+  // Selecting starts behind the small menu since 2026-12-31, so that two
+  // entries fit on a phone without scrolling.
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Select entries' }).click();
   await page
     .locator('li')
@@ -82,6 +85,9 @@ test('the offer survives the walk from the editor back to the journal', async ({
 
 test('a reload ends the offer, exactly as it says it will', async ({ page }) => {
   await openJournal(page);
+  // Selecting starts behind the small menu since 2026-12-31, so that two
+  // entries fit on a phone without scrolling.
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Select entries' }).click();
   await page.locator('li').filter({ hasText: ENTRY.title }).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Delete (1)' }).click();

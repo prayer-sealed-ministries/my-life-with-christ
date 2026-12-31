@@ -132,7 +132,7 @@ export default function SettingsView() {
 
         What this does NOT do is change what is true. Choosing 90 days is a
         statement about how often somebody wants to be told, not a claim that
-        their journal is safe, so the footer warning and the Data & Backup
+        their journal is safe, so the footer warning and the Backup & Export
         status say exactly what they said before.
       */}
       <section aria-labelledby="backup-reminder" className="space-y-3">
@@ -187,7 +187,7 @@ export default function SettingsView() {
 
       <section aria-labelledby="data" className="space-y-3">
         <h2 id="data" className="font-serif text-lg font-semibold">
-          Data &amp; backup
+          Backup &amp; Export
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           Your journal is stored on this device. Exporting creates a copy that belongs to you —
@@ -199,7 +199,7 @@ export default function SettingsView() {
           to={{ name: 'data' }}
           className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Open Data &amp; Backup
+          Open Backup &amp; Export
         </Link>
       </section>
 

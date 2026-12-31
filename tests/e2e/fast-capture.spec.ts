@@ -175,7 +175,7 @@ test('D — the ordinary way in still works, and reaches the same place', async 
   // Two taps, by the owner's decision of 2026-12-30: Home offers one button
   // and the kind is chosen on the page it opens. The destination is what this
   // test is about, and it has not moved.
-  await page.getByRole('link', { name: /Start writing/ }).click();
+  await page.getByRole('link', { name: /New entry/ }).click();
   await expect(page).toHaveURL(/#\/write$/);
   await page.locator('main').getByRole('link', { name: /^Start sermon notes/ }).click();
   await expect(page).toHaveURL(new RegExp(CAPTURE.replace(/[?]/g, '\\?')));

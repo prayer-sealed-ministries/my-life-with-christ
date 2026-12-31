@@ -26,10 +26,11 @@ export default function HelpView() {
           Getting started
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
-          Start writing before you do anything else. <strong>Start writing</strong> on the home
-          page asks one question — sermon notes, a reflection or a prayer — and then opens an
-          empty entry with today&rsquo;s date. You can add the passage, the speaker and
-          everything else afterwards, or never. Nothing else needs setting up.
+          Start writing before you do anything else. <strong>New entry</strong> — on the home
+          page, in My Journal, or the Write tab — asks one question, sermon notes, a reflection or
+          a prayer, and then opens an empty entry with today&rsquo;s date. You can add the
+          passage, the speaker and everything else afterwards, or never. Nothing else needs
+          setting up.
         </p>
       </section>
 
@@ -60,8 +61,20 @@ export default function HelpView() {
         </h2>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           An entry needs nothing but the notes. Kind, title, date, place, speaker, series, tags and
-          links are all optional and can be filled in later. You can attach a passage by name or by
-          reference — &ldquo;sermon on the mount&rdquo;, or &ldquo;John 4&rdquo;.
+          links are all optional and can be filled in later.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          <strong>Add passage</strong> and <strong>Add topic</strong> sit above the writing box.
+          Each opens a picker and closes again when you are done, and what you attach shows as a
+          small tag you can remove. A passage can be found by name or by reference —
+          &ldquo;sermon on the mount&rdquo;, or &ldquo;John 4&rdquo; — or by choosing the book and
+          then the passage or the verse.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          On a prayer or a reflection the sheet is the box and a few facts.
+          <strong> Add more</strong> brings the rest — place, tags, links, and the other writing
+          boxes — onto the page underneath it. A field with something in it always shows, whatever
+          the kind says, and nothing you have typed is lost by switching between them.
         </p>
         {/* Deliberately not a set of platform instructions, which would be
             wrong on half the devices and stale on the rest. Android is named
@@ -175,8 +188,17 @@ export default function HelpView() {
             My Journal
           </Link>{' '}
           is everything you have written, newest first, grouped by year and month. The buttons
-          along the top narrow it to one kind of writing and say how many there are, and the
-          search box below them looks through your own words and any notes your church provided.
+          along the top narrow it to one kind of writing and say how many there are; slide them
+          sideways to reach the rest. Below them, search and sort share a row.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          The search box looks through your own words and any notes your church provided. For
+          Scripture references and topics, use <strong>Search</strong>, which is its own place.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          The <strong>&#x22ef;</strong> button beside them holds what you need less often.
+          <strong> Select entries</strong> is there: it turns the list into checkboxes so several
+          can be deleted at once, with a confirm step and an undo afterwards.
         </p>
       </section>
 
@@ -228,7 +250,7 @@ export default function HelpView() {
         </p>
         <p className="measure text-sm leading-relaxed text-ink-soft">
           <Link to={{ name: 'data' }} className="underline focus-visible:outline-2">
-            Data &amp; Backup
+            Backup &amp; Export
           </Link>{' '}
           exports everything as a single zip file that belongs to you. It holds your entries as
           plain Markdown, a readable{' '}

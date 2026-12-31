@@ -65,10 +65,9 @@ describe('TimelineView', () => {
     renderWith(provider);
 
     expect(await screen.findByText('Nothing written yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'New sermon note' })).toHaveAttribute(
-      'href',
-      '#/entry/new',
-    );
+    // One name for the button that starts an entry, and it opens the choice
+    // rather than a sermon: the owner's rule of 2026-12-31.
+    expect(screen.getByRole('link', { name: 'New entry' })).toHaveAttribute('href', '#/write');
   });
 
   it('groups entries by year then month, newest first, each linking to its entry', async () => {
@@ -84,13 +83,23 @@ describe('TimelineView', () => {
 
     await screen.findByRole('link', { name: /Second Sunday/ });
 
+    /*
+      The year still groups the months; it is the month that is seen.
+
+      Two headings — a year with a rule under it, then the month — cost 50px of
+      a phone screen to say "March 2026", repeated for every month of the same
+      year. The owner's rule of 2026-12-31 asked for two entries to fit, so the
+      year's own heading is now `sr-only` and the month carries the year in its
+      words. The grouping it describes has not changed.
+    */
     const years = screen.getAllByRole('heading', { level: 2 });
     expect(years.map((heading) => heading.textContent)).toEqual(['2026', '2025']);
+    for (const heading of years) expect(heading.className).toContain('sr-only');
 
     const months = screen.getAllByRole('heading', { level: 3 });
     expect(months.map((heading) => heading.textContent)).toEqual([
-      monthName(2026, 2),
-      monthName(2025, 10),
+      `${monthName(2026, 2)} 2026`,
+      `${monthName(2025, 10)} 2025`,
     ]);
 
     // Newest first, and the two March entries still share one month heading —
@@ -279,7 +288,7 @@ describe('TimelineView', () => {
     // colour name: the colours moved to semantic tokens and the literal
     // `outline-slate-900` stopped existing, but the rule it was protecting did
     // not change at all.
-    const action = await screen.findByRole('link', { name: 'New sermon note' });
+    const action = await screen.findByRole('link', { name: 'New entry' });
     expect(action.className).toMatch(/focus-visible:outline-(?!current)\S+/);
     expect(action.className).not.toContain('outline-current');
   });

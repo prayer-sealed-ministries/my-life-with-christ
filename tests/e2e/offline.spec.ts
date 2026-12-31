@@ -14,7 +14,7 @@ test('the hosted app opens uncached lazy journal and Scripture routes offline', 
   await context.setOffline(true);
 
   await page.goto('/#/data');
-  await expect(page.getByRole('heading', { level: 1, name: 'Your journal' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Backup & Export' })).toBeVisible();
 
   // This route pulls the deferred Scripture divisions and book UI, neither of
   // which was visited online in this test.

@@ -88,9 +88,14 @@ test('a prayer is not asked who preached it, and a sermon still is', async ({ pa
   await expect(page.getByLabel('Speaker')).toHaveCount(0);
   await expect(page.getByLabel('Series')).toHaveCount(0);
 
+  /*
+    "Add more" reveals the fields on the page, with no second disclosure
+    inside it — the owner's rule of 2026-12-31, matching the companion. A
+    `<details>` within a disclosure was a box in a box.
+  */
   await page.getByRole('button', { name: 'Add more', exact: true }).click();
-  await expect(page.getByText('Details', { exact: false }).first()).toBeVisible();
   await expect(page.getByLabel('Tags')).toBeVisible();
+  await expect(page.getByText('Details', { exact: false })).toHaveCount(0);
 
   await page.goto(`/${EDITOR}`);
   await editorReady(page);

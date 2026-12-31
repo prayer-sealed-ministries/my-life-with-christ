@@ -47,7 +47,6 @@ import {
   Button,
   EmptyState,
   Field,
-  FieldRow,
   LiveRegion,
   Select,
   Spinner,
@@ -715,6 +714,21 @@ export default function EntryEditor({
   const [createdId, setCreatedId] = useState<string | null>(null);
   const descendantsId = useId();
   const descendantsHintId = useId();
+  /*
+    The two pickers, opened on request.
+
+    Closed by default on every kind, including a sermon: what somebody needs to
+    see first is what the entry is already about, not six controls for changing
+    it. Opening one closes the other, because both are long and two open at
+    once puts the writing box off the screen again.
+  */
+  const aboutId = useId();
+  const passagePanelId = useId();
+  const topicPanelId = useId();
+  const addPassageRef = useRef<HTMLButtonElement>(null);
+  const addTopicRef = useRef<HTMLButtonElement>(null);
+  const [passagePickerOpen, setPassagePickerOpen] = useState(false);
+  const [topicPickerOpen, setTopicPickerOpen] = useState(false);
   const topicPickerId = useId();
   const passagePickerId = useId();
   const bookPickerId = useId();
@@ -1350,6 +1364,31 @@ export default function EntryEditor({
     return unsavedWork.protect(() => true);
   }, [notYetDurable, unsavedWork]);
 
+
+  /*
+    Escape closes whichever picker is open, and hands the keyboard back.
+
+    On the document rather than on the panel: the panel is a plain container
+    and a key listener on one is a promise of interactivity it cannot keep —
+    the thing a reader can actually operate is inside it, and Escape has to
+    work from any of them.
+  */
+  useEffect(() => {
+    if (!passagePickerOpen && !topicPickerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (passagePickerOpen) {
+        setPassagePickerOpen(false);
+        addPassageRef.current?.focus();
+      }
+      if (topicPickerOpen) {
+        setTopicPickerOpen(false);
+        addTopicRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [passagePickerOpen, topicPickerOpen]);
 
   /**
    * Enter focus mode and put the cursor where the point of it is.
@@ -2183,7 +2222,15 @@ export default function EntryEditor({
     <Field
       label="Date"
       type="date"
-      hint="When it happened, not when it was typed."
+      /*
+        No helper where the date sits beside the kind.
+
+        On a prayer these two share a row, and at 169px the sentence wraps to
+        two lines — which pushes the date input below the kind select and
+        leaves the row visibly crooked. The panel's copy, where there is a
+        full width to say it in, keeps the line.
+      */
+      hint={simpleKind ? undefined : 'When it happened, not when it was typed.'}
       value={form.date}
       onChange={(event) => update('date', event.target.value)}
     />
@@ -2239,18 +2286,22 @@ export default function EntryEditor({
     </div>
   );
 
-  const passageSection = (
-    <section>
-      <h2 className={SECTION_HEADING}>
-        What this entry is about
-      </h2>
+  /*
+    What this entry is about, in one row.
 
+    It used to be two sections, both always open: a passage search with its
+    results, a radio group, a book select, a passage select and two Add
+    buttons, then a Topics heading with its own select and button. Six controls
+    and two headings before the box the reader came to type in — measured on an
+    iPhone 12 at normal text, a prayer's box started 1284px down an 844px
+    screen.
 
-          {form.anchors.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-muted">
-              Not attached to anything yet.
-            </p>
-          ) : (
+    Now it is what is attached, and two buttons that open a picker when asked.
+    Nothing was removed: both ways of finding a passage are inside the panel
+    that "Add passage" opens, and the topic list is inside "Add topic".
+  */
+  const attachedChips = (
+    form.anchors.length === 0 ? null : (
             <ul className="mt-2 flex flex-wrap gap-2">
               {form.anchors.map((anchor) => {
                 const key = anchorKey(anchor);
@@ -2271,10 +2322,12 @@ export default function EntryEditor({
                       aria-label={`Remove ${label}`}
                       onClick={() => {
                         removeAnchor(key);
-                        // Same as the link rows: this button is about to be
-                        // unmounted, so focus moves to the control that
-                        // follows it rather than falling to <body>.
-                        passageSearchRef.current?.focus();
+                        /* Same as the link rows: this button is about to be
+                           unmounted, so focus moves to a control that is
+                           certainly still here. The passage search is inside a
+                           panel that may not be open, so it is the "Add
+                           passage" button rather than the field. */
+                        addPassageRef.current?.focus();
                         setMessage(`${label} removed.`);
                       }}
                     >
@@ -2284,8 +2337,73 @@ export default function EntryEditor({
                 );
               })}
             </ul>
-          )}
+          )
+  );
 
+  const aboutRow = (
+    <section aria-labelledby={aboutId}>
+      {/*
+        The heading and the empty line only when they say something.
+
+        "What this entry is about" above "Not attached to anything yet" above
+        two buttons is three rows to say what the two buttons say by
+        themselves, and on a phone those three rows were part of what pushed
+        the writing box off the screen. The heading stays for a screen reader
+        either way — a section with no name is a section nobody can navigate
+        to.
+      */}
+      <h2
+        id={aboutId}
+        className={form.anchors.length > 0 ? SECTION_HEADING : 'sr-only'}
+      >
+        What this entry is about
+      </h2>
+      {form.anchors.length > 0 ? attachedChips : null}
+
+      <div className={`${form.anchors.length > 0 ? 'mt-3' : ''} flex flex-wrap gap-2`}>
+        <Button
+          ref={addPassageRef}
+          aria-expanded={passagePickerOpen}
+          aria-controls={passagePanelId}
+          onClick={() => {
+            setTopicPickerOpen(false);
+            setPassagePickerOpen((open) => {
+              // Opening it puts the keyboard where the typing goes. Deferred a
+              // frame because the field does not exist until this render
+              // commits.
+              if (!open) nextFrame(() => passageSearchRef.current?.focus());
+              return !open;
+            });
+          }}
+        >
+          Add passage
+        </Button>
+        <Button
+          ref={addTopicRef}
+          aria-expanded={topicPickerOpen}
+          aria-controls={topicPanelId}
+          onClick={() => {
+            setPassagePickerOpen(false);
+            setTopicPickerOpen((open) => {
+              if (!open) nextFrame(() => topicPickerRef.current?.focus());
+              return !open;
+            });
+          }}
+        >
+          Add topic
+        </Button>
+      </div>
+
+      {passagePickerOpen ? (
+        <div
+          id={passagePanelId}
+          role="group"
+          /* Not "Add a passage": that is the field's own label inside this
+             group, and two things with one accessible name is one thing a
+             reader cannot tell from the other. */
+          aria-label="Ways to find a passage"
+          className="mt-3 rounded-card border border-line bg-surface p-3"
+        >
           {/* A pastor preached on the sermon on the mount, or Jesus at the well.
               Nobody remembers that the second one is John 4, so the passage
               is found by the name the Bible view shows it under — and by a
@@ -2359,7 +2477,6 @@ export default function EntryEditor({
               </ul>
             ) : null}
           </div>
-
           {/* The other way in: browse to it. Searching only helps somebody who
               remembers a name, and half the time the memory is "it was
               somewhere in Acts". Book first, then that book's sections in
@@ -2501,7 +2618,7 @@ export default function EntryEditor({
                       sectionPickerRef.current?.focus();
                     }}
                   >
-                    Add passage
+                    Add the chosen passage
                   </Button>
                 </>
               ) : (
@@ -2611,25 +2728,22 @@ export default function EntryEditor({
                       versePickerRef.current?.focus();
                     }}
                   >
-                    Add verse
+                    Add the chosen verse
                   </Button>
                 </>
               )}
             </div>
           </fieldset>
-    </section>
-  );
+        </div>
+      ) : null}
 
-  const topicSection = (
-    <section>
-      <h2 className={SECTION_HEADING}>
-        Topics
-      </h2>
-      <p className="mt-1 text-sm text-ink-soft">
-        Life themes, rather than a place in the text. What is attached shows above, with
-        the passages.
-      </p>
-
+      {topicPickerOpen ? (
+        <div
+          id={topicPanelId}
+          role="group"
+          aria-label="The topic list"
+          className="mt-3 rounded-card border border-line bg-surface p-3"
+        >
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <label htmlFor={topicPickerId} className={LABEL_CLASS}>
@@ -2664,455 +2778,24 @@ export default function EntryEditor({
             setMessage(`${added} added.`);
           }}
         >
-          Add topic
+          Add the chosen topic
         </Button>
       </div>
+        </div>
+      ) : null}
     </section>
   );
 
-  return (
+  /*
+    The fields that are optional on every kind, written once.
+
+    A sermon shows them inside a `<details>` with a summary that lists them; a
+    prayer and a reflection show them on the page when "Add more" asks for
+    them. Same fields, same order, one source — two copies of this would be
+    two places for a field to go missing from.
+  */
+  const detailsBody = (
     <>
-      {/* The heading stays in focus mode and stops being seen.
-          It is the view's only h1 and the target the shell moves focus to after
-          navigation, so removing it would break both the document outline and
-          the route announcement. `sr-only` keeps every bit of that and gives
-          the writing surface the hundred pixels it was spending on a title the
-          reader can already see they are on. */}
-      {focused ? (
-        <h1 className="sr-only">{heading}</h1>
-      ) : (
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-serif text-2xl font-semibold">{heading}</h1>
-            {/* The invitation fits what the reader came to write. "Write the
-                notes now" above an empty prayer is the same mistake as "What
-                was taught" under it — the app describing a sermon to somebody
-                who did not come to write one. */}
-            <p className="measure mt-1 text-sm text-ink-soft">
-              {mainBox === 'prayer'
-                ? 'Write the prayer now. Everything else can wait, or stay empty.'
-                : mainBox === 'reflection'
-                  ? 'Write the reflection now. Everything else can wait, or stay empty.'
-                  : 'Write the notes now. Everything else can wait, or stay empty.'}
-            </p>
-          </div>
-          {/* Not the Fullscreen API, deliberately. This hides the application's
-              own chrome and nothing else: no permission prompt, no system
-              gesture to learn, no platform call, and it works identically in a
-              browser tab and in the installed app. */}
-          <Button ref={focusToggleRef} onClick={openFocus} className="shrink-0">
-            <ExpandIcon className="h-5 w-5" />
-            Focus
-          </Button>
-        </div>
-      )}
-
-      <LiveRegion message={message} />
-
-      {storageError ? (
-        <p
-          role="alert"
-          className="mt-4 rounded-control border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
-        >
-          {storageError}
-        </p>
-      ) : null}
-
-      <form
-        onSubmit={handleSubmit}
-        className={focused ? 'measure mx-auto' : 'mt-6'}
-      >
-        <fieldset disabled={deleting} className="m-0 min-w-0 space-y-6 border-0 p-0">
-        {/* The only chrome in focus mode: the way out, what this entry is, and
-            Save. Inside the form on purpose — a submit button outside its form
-            needs the `form` attribute, and this way the button is simply a
-            submit button, which is the version that cannot go wrong.
-
-            `safe-top` on the outer element and the padding on the inner one,
-            because `.safe-top` sets `padding-top` outright and a `py-*` class
-            on the same element would beat it. */}
-        {focused ? (
-          <div className="safe-top sticky top-0 z-30 -mx-5 border-b border-line bg-app px-5">
-            {/*
-              One line when one line fits, two when it does not.
-
-              THE BREAKPOINT IS MEASURED, NOT CHOSEN. Every part of this bar is
-              sized in rem — the icon, the paddings, the text — so what it needs
-              is a constant number of rem whatever the reader's text size is.
-              Measured in the browser: the way out is 2.6rem, the widest kind
-              ("Bible reading") needs 7.7rem to show in full, Save is 4.7rem
-              while it says "Saving…", two 0.5rem gaps and the page's 2.5rem of
-              side padding. That is 18.5rem, so the switch is at 19rem with the
-              half-rem of slack left over for font metrics that will not be
-              Chromium's on a phone.
-
-              Being in rem is the whole point. A reader at 200% text on a 320px
-              phone is at 10rem, which is below the threshold for the same
-              reason a 280px window is: the content genuinely does not fit. One
-              rule covers narrow screens and large text, because to this bar
-              they are the same problem.
-
-              Below it the kind takes a line of its own at full width, which is
-              the only arrangement where its value can still be read: at 320px
-              and 200% text, "Bible reading" needs 6.6rem of a 7.5rem line, and
-              there is no sharing that.
-
-              `order-last` rather than a grid: it moves the kind below the two
-              actions visually and leaves the DOM alone, so a keyboard still
-              goes out, kind, save — a sequence that reads the same as the
-              sentence it describes.
-            */}
-            <div className="flex flex-wrap items-center gap-2 py-2">
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={closeFocus}
-                aria-label="Leave focus mode"
-                title="Leave focus mode"
-                className="shrink-0"
-              >
-                <CollapseIcon />
-              </Button>
-              {/* A real <label>, hidden. The select shows the current kind, so
-                  a sighted reader needs no second copy of the word; the a11y
-                  suite rightly refuses aria-label as a substitute for one. */}
-              <label htmlFor={focusKindId} className="sr-only">
-                Kind
-              </label>
-              <select
-                id={focusKindId}
-                value={form.kind}
-                onChange={(event) => update('kind', event.target.value as EntryKind)}
-                /* `max-[19rem]:px-1`: at 320px with the reader's text
-                   doubled this control gets a line to itself and needs every
-                   pixel of it. "Sermon Notes" needs 252px of what was 240,
-                   and the padding is the only part of that which is not the
-                   word itself. Measured by `focus.spec.ts`, which failed on
-                   the rename before this existed. */
-                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full max-[19rem]:px-1 min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
-              >
-                {kindLabels}
-              </select>
-              <Button
-                type="submit"
-                variant="primary"
-                size="compact"
-                disabled={!canSave}
-                aria-describedby={canSave ? undefined : reasonId}
-                className="ml-auto shrink-0"
-              >
-                {saving ? 'Saving…' : 'Save'}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Both fields subgrid onto these row tracks, so the two controls sit on
-            one baseline even though only Title carries helper text. */}
-        {/* Kind moves into the focus bar rather than being duplicated there:
-            one control for one value, wherever it is rendered. Title stays put.
-            It is optional, but it is also the first thing a reader types for a
-            sermon, and burying it behind a disclosure to win 96 pixels would
-            trade the wrong thing away. */}
-        <FieldRow>
-          {focused ? null : (
-            <Select
-              label="Kind"
-              hint="You can change this later."
-              value={form.kind}
-              onChange={(event) => update('kind', event.target.value as EntryKind)}
-            >
-              {kindLabels}
-            </Select>
-          )}
-          <Field
-            label="Title"
-            /* The helper goes in focus mode and the label does not. Two wrapped
-               lines of "Optional. Left blank, the entry is filed by its date."
-               is 36px of the writing surface spent telling somebody who has
-               just asked for fewer words that a field is optional. */
-            hint={focused ? undefined : 'Optional. Left blank, the entry is filed by its date.'}
-            value={form.title}
-            onChange={(event) => update('title', event.target.value)}
-          />
-        </FieldRow>
-
-        {/*
-          Somebody else's words, before the reader's and never among them.
-
-          The heading says "Provided notes", the line under it says who
-          provided them, and the text is rendered rather than put in a box the
-          reader can type into. That last part is the point: the moment a
-          church's outline is editable in the same way as Notes, it stops being
-          a quotation and starts being indistinguishable from the journal. The
-          only thing that can be done to it is to take it away.
-        */}
-        {form.sourceMaterial ? (
-          <section aria-labelledby={providedId} className="rounded-card border border-line-strong bg-raised p-4">
-            <h2 id={providedId} className={SECTION_HEADING}>
-              Provided notes
-            </h2>
-            <p className="mt-1 break-words text-sm text-ink-soft">
-              {describeProvenance(form.sourceMaterial)}
-              {form.sourceMaterial.speaker ? ` · ${form.sourceMaterial.speaker}` : ''}
-              {form.sourceMaterial.date ? ` · ${formatDay(form.sourceMaterial.date)}` : ''}
-              {` · Imported from ${form.sourceMaterial.filename}`}
-            </p>
-            {/*
-              `ink-soft`, not `ink-muted`. This sits on a RAISED panel, where
-              muted is 4.48:1 against #24282e at 12px — a hair under AA. It
-              passes at 5.06:1 on the ordinary background, which is why it went
-              unnoticed: the a11y sweep never renders this line, because its
-              fixtures have no provided notes to describe.
-            */}
-            <p className="mt-0.5 text-xs text-ink-soft">Not your own writing.</p>
-
-            <div className="measure mt-3 text-sm leading-relaxed text-ink">
-              <Markdown source={form.sourceMaterial.body} />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-3">
-              {confirmingRemoveProvided ? (
-                <>
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      update('sourceMaterial', null);
-                      setConfirmingRemoveProvided(false);
-                      setMessage('Provided notes removed. Your own writing is untouched.');
-                    }}
-                  >
-                    Yes, remove them
-                  </Button>
-                  <Button onClick={() => setConfirmingRemoveProvided(false)}>Keep them</Button>
-                </>
-              ) : (
-                <Button onClick={() => setConfirmingRemoveProvided(true)}>
-                  Remove provided notes
-                </Button>
-              )}
-              {!importingNotes ? (
-                <Button onClick={() => setImportingNotes(true)}>Import different notes</Button>
-              ) : null}
-            </div>
-          </section>
-        ) : null}
-
-        {/* The way in. Restrained on purpose: most entries are typed from
-            nothing, and a large permanent control for a file most people will
-            never have would be the loudest thing on a blank form. */}
-        {importingNotes || shared ? (
-          <SermonNotesImport
-            replacing={form.sourceMaterial !== null}
-            incoming={shared}
-            // The panel is framed the way the way in was. Pressing a neutral
-            // "Import notes…" on a prayer and being told this is about notes
-            // your church handed out would undo the point of the neutral label.
-            church={form.kind === 'sermon'}
-            onCancel={() => {
-              setImportingNotes(false);
-              // Cancelling a shared document discards the candidate and frees
-              // the slot. Nothing was written, so there is nothing to undo.
-              setShared(null);
-              releaseIncomingDocument();
-            }}
-            onUse={(proposal) => {
-              setImportingNotes(false);
-              setShared(null);
-              releaseIncomingDocument();
-              setForm((current) => {
-                if (!current) return current;
-                const next: FormState = { ...current, sourceMaterial: proposal.material };
-                // Metadata may seed the entry's own fields, and only where the
-                // reader has not already put something there. Prose never
-                // does: `notes`, `reflection` and `prayer` are not touched by
-                // an import at all, on any path through this function.
-                const { title, date, speaker, scripture } = proposal.suggested;
-                if (title && !current.title.trim()) next.title = title;
-                if (date) next.date = date;
-                if (speaker && !current.speaker.trim()) next.speaker = speaker;
-                if (scripture?.length && current.scriptureRefs.length === 0) {
-                  next.scriptureRefs = scripture;
-                }
-                return next;
-              });
-              setMessage(
-                'Provided notes added. Your notes, reflection and prayer are still yours to write.',
-              );
-            }}
-          />
-        ) : sermonLayout ? (
-          /*
-            The two ways in, together and the same width.
-
-            A sermon is the entry kind somebody arrives at holding something —
-            a handout from the church, or a page they wrote themselves. Those
-            are alternatives, so they are offered as a pair and neither is
-            given more room than the other; the layout should not answer a
-            question the reader has not been asked yet.
-
-            Whichever is unavailable simply is not here, and the one that
-            remains fills the row: a phone with no camera gets a full-width
-            Import rather than a button beside a gap, and an entry that already
-            carries provided notes gets a full-width Scan.
-
-            Gone entirely while a page is being reviewed. The review takes the
-            full width, and a "Scan notes" button sitting above an open review
-            invites a second photograph — which `src/scan/pending.ts` is
-            explicit about: two pages waiting to be claimed is how one ends up
-            in the wrong entry.
-          */
-          !scanning && (!form.sourceMaterial || scanner.supported) ? (
-            <div>
-              <ActionRow>
-                {!form.sourceMaterial ? (
-                  /* "Import notes", not "Import church notes".
-
-                     Measured: the longer label needed 168px of a 169px column
-                     at 390px, so the row stacked on a phone rather than
-                     putting the two ways in side by side — which is what the
-                     arrangement is for. The line underneath still says whose
-                     notes they are. */
-                  <Button className="w-full" onClick={() => setImportingNotes(true)}>
-                    Import notes
-                  </Button>
-                ) : null}
-                {scanner.supported ? (
-                  <Button className="w-full" onClick={() => setScanning(true)}>
-                    Scan notes
-                  </Button>
-                ) : null}
-              </ActionRow>
-              <p className="measure mt-2 text-xs text-ink-muted">
-                {!form.sourceMaterial && scanner.supported
-                  ? 'A file your church handed out, or a photo of a page. You choose where the text lands.'
-                  : !form.sourceMaterial
-                    ? 'A file your church handed out. It is kept separately from your own writing.'
-                    : 'A photo of a page. The text is read on this device, and you choose where it lands.'}
-              </p>
-            </div>
-          ) : null
-        ) : !form.sourceMaterial && !simpleKind ? (
-          quietImport
-        ) : null}
-
-        {/* Then the passage, then the topic — the sermon order, stated by the
-            DOM rather than by CSS, so a keyboard and a screen reader meet them
-            in the order they are seen. */}
-        {filingFirst ? passageSection : null}
-        {filingFirst ? topicSection : null}
-
-        {form.sourceMaterial ? (
-          <h2 className={SECTION_HEADING}>Your own writing</h2>
-        ) : null}
-
-        {/* Rule 4: what was taught and what it meant to me stay separate fields.
-            The separation is carried by the labels and their helper text, which
-            say what each is for — an outer "Notes" heading above a field already
-            labelled "Notes" said the same thing twice and bought nothing, and
-            wrapping a bordered textarea in a bordered card was a box in a box. */}
-        {/*
-          One action, in one place: next to the writing a scan would join.
-          Repeating it under every field would be noise, and it belongs here
-          because this is where paper notes are being copied in.
-
-          A sermon note offers it at the top instead, paired with Import, so it
-          must not appear twice.
-        */}
-        {scanner.supported && !scanning && !sermonLayout ? (
-          <div>
-            <Button variant="secondary" onClick={() => setScanning(true)}>
-              Scan notes
-            </Button>
-          </div>
-        ) : null}
-
-        {scanning ? (
-          <ScanNotes
-            existing={{
-              notes: form.notes.trim().length > 0,
-              providedNotes: (form.sourceMaterial?.body ?? '').trim().length > 0,
-            }}
-            owner={scanOwner()}
-            onAccept={acceptScanned}
-            onClose={() => setScanning(false)}
-          />
-        ) : null}
-
-        {/* A prayer's own few facts, on the sheet rather than behind a
-            disclosure: when it happened, what it is about, and what it is
-            filed under. The passage and the topic are the same sections a
-            sermon puts at the top. */}
-        {simpleKind ? (
-          <div className="grid gap-4 sm:grid-cols-2">{dateField}</div>
-        ) : null}
-        {simpleKind ? passageSection : null}
-        {simpleKind ? topicSection : null}
-
-        {/* The box this kind is about, first, with the cursor in it. Then the
-            others, where they belong or where they hold words. */}
-        {mainBox === 'notes' || showExtras || held(form.notes) ? notesBox : null}
-        {mainBox === 'reflection' || showExtras || held(form.reflection) ? reflectionBox : null}
-        {mainBox === 'prayer' || (simpleKind && (showExtras || held(form.prayer)))
-          ? prayerBox
-          : null}
-
-        {/* One button, not a field at a time. On a sermon there is nothing to
-            add: every field is already on the sheet. */}
-        {simpleKind ? descendantsField : null}
-
-        {simpleKind ? (
-          <div>
-            <Button
-              ref={moreRef}
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((open) => !open)}
-            >
-              {moreOpen ? 'Fewer fields' : 'Add more'}
-            </Button>
-          </div>
-        ) : null}
-
-        {/* Revealed with everything else, and below the button that revealed
-            it: a prayer's sheet is the prayer, and the file somebody may be
-            holding is a different errand. */}
-        {simpleKind && showExtras && !form.sourceMaterial ? quietImport : null}
-
-        {/* Promoted out of the Details panel deliberately. The passage is not
-            an optional extra — it is most of what the note is about, and behind
-            a collapsed disclosure it was never found. On a sermon note it has
-            moved further still, up to the top beside the two ways in. */}
-        {filingFirst || simpleKind ? null : passageSection}
-
-        {simpleKind && !moreOpen && !panelHolds ? null : (
-        <details
-          open={detailsOpen || simpleKind}
-          onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
-          className="rounded-card border border-line bg-surface p-4"
-        >
-          <summary className="min-h-11 cursor-pointer py-2 text-ink">
-            <span className="font-medium">Details</span>
-            {/* The summary lists what is actually inside, and the list is
-                built from the same conditions that decide what is rendered.
-                A disclosure advertising something that is not in it sends a
-                reader in to look for it — which is worse than not listing it
-                at all.
-
-                On a prayer it was doing exactly that, for three things at
-                once: the date, the prayer box and the topics are all on the
-                sheet above, and the summary offered them again. */}
-            <span className="ml-2 text-xs text-ink-muted">
-              {(simpleKind ? ['Place'] : ['Date', 'place'])
-                .concat(showSpeaker ? ['speaker'] : [])
-                .concat(showSeries ? ['series'] : [])
-                .concat(['tags', 'links'])
-                .concat(simpleKind ? [] : ['prayer'])
-                .concat(filingFirst || simpleKind ? [] : ['topics'])
-                .join(', ')}
-            </span>
-          </summary>
-
-          <div className="mt-4 space-y-8">
             <section>
               <h2 className={SECTION_HEADING}>
                 When and where
@@ -3298,9 +2981,497 @@ export default function EntryEditor({
                 controls carrying one id, so the label pointed at whichever
                 the browser found first and a screen reader was offered the
                 same control twice. */}
-            {filingFirst || simpleKind ? null : topicSection}
+
+    </>
+  );
+
+  return (
+    <>
+      {/* The heading stays in focus mode and stops being seen.
+          It is the view's only h1 and the target the shell moves focus to after
+          navigation, so removing it would break both the document outline and
+          the route announcement. `sr-only` keeps every bit of that and gives
+          the writing surface the hundred pixels it was spending on a title the
+          reader can already see they are on. */}
+      {focused ? (
+        <h1 className="sr-only">{heading}</h1>
+      ) : (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-serif text-2xl font-semibold">{heading}</h1>
+            {/* The invitation fits what the reader came to write. "Write the
+                notes now" above an empty prayer is the same mistake as "What
+                was taught" under it — the app describing a sermon to somebody
+                who did not come to write one. */}
+            <p className="measure mt-1 text-sm text-ink-soft">
+              {mainBox === 'prayer'
+                ? 'Write the prayer now. The rest can wait.'
+                : mainBox === 'reflection'
+                  ? 'Write the reflection now. The rest can wait.'
+                  : 'Write the notes now. The rest can wait.'}
+            </p>
           </div>
+          {/* Not the Fullscreen API, deliberately. This hides the application's
+              own chrome and nothing else: no permission prompt, no system
+              gesture to learn, no platform call, and it works identically in a
+              browser tab and in the installed app. */}
+          <Button ref={focusToggleRef} onClick={openFocus} className="shrink-0">
+            <ExpandIcon className="h-5 w-5" />
+            Focus
+          </Button>
+        </div>
+      )}
+
+      <LiveRegion message={message} />
+
+      {storageError ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-control border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+        >
+          {storageError}
+        </p>
+      ) : null}
+
+      <form
+        onSubmit={handleSubmit}
+        className={focused ? 'measure mx-auto' : 'mt-6'}
+      >
+        <fieldset disabled={deleting} className="m-0 min-w-0 space-y-5 border-0 p-0">
+        {/* The only chrome in focus mode: the way out, what this entry is, and
+            Save. Inside the form on purpose — a submit button outside its form
+            needs the `form` attribute, and this way the button is simply a
+            submit button, which is the version that cannot go wrong.
+
+            `safe-top` on the outer element and the padding on the inner one,
+            because `.safe-top` sets `padding-top` outright and a `py-*` class
+            on the same element would beat it. */}
+        {focused ? (
+          <div className="safe-top sticky top-0 z-30 -mx-5 border-b border-line bg-app px-5">
+            {/*
+              One line when one line fits, two when it does not.
+
+              THE BREAKPOINT IS MEASURED, NOT CHOSEN. Every part of this bar is
+              sized in rem — the icon, the paddings, the text — so what it needs
+              is a constant number of rem whatever the reader's text size is.
+              Measured in the browser: the way out is 2.6rem, the widest kind
+              ("Bible reading") needs 7.7rem to show in full, Save is 4.7rem
+              while it says "Saving…", two 0.5rem gaps and the page's 2.5rem of
+              side padding. That is 18.5rem, so the switch is at 19rem with the
+              half-rem of slack left over for font metrics that will not be
+              Chromium's on a phone.
+
+              Being in rem is the whole point. A reader at 200% text on a 320px
+              phone is at 10rem, which is below the threshold for the same
+              reason a 280px window is: the content genuinely does not fit. One
+              rule covers narrow screens and large text, because to this bar
+              they are the same problem.
+
+              Below it the kind takes a line of its own at full width, which is
+              the only arrangement where its value can still be read: at 320px
+              and 200% text, "Bible reading" needs 6.6rem of a 7.5rem line, and
+              there is no sharing that.
+
+              `order-last` rather than a grid: it moves the kind below the two
+              actions visually and leaves the DOM alone, so a keyboard still
+              goes out, kind, save — a sequence that reads the same as the
+              sentence it describes.
+            */}
+            <div className="flex flex-wrap items-center gap-2 py-2">
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={closeFocus}
+                aria-label="Leave focus mode"
+                title="Leave focus mode"
+                className="shrink-0"
+              >
+                <CollapseIcon />
+              </Button>
+              {/* A real <label>, hidden. The select shows the current kind, so
+                  a sighted reader needs no second copy of the word; the a11y
+                  suite rightly refuses aria-label as a substitute for one. */}
+              <label htmlFor={focusKindId} className="sr-only">
+                Kind
+              </label>
+              <select
+                id={focusKindId}
+                value={form.kind}
+                onChange={(event) => update('kind', event.target.value as EntryKind)}
+                /* `max-[19rem]:px-1`: at 320px with the reader's text
+                   doubled this control gets a line to itself and needs every
+                   pixel of it. "Sermon Notes" needs 252px of what was 240,
+                   and the padding is the only part of that which is not the
+                   word itself. Measured by `focus.spec.ts`, which failed on
+                   the rename before this existed. */
+                className={`${CONTROL_COMPACT} ${FOCUS} order-last basis-full max-[19rem]:px-1 min-[19rem]:order-none min-[19rem]:w-auto min-[19rem]:flex-1 min-[19rem]:basis-0`}
+              >
+                {kindLabels}
+              </select>
+              <Button
+                type="submit"
+                variant="primary"
+                size="compact"
+                disabled={!canSave}
+                aria-describedby={canSave ? undefined : reasonId}
+                className="ml-auto shrink-0"
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Both fields subgrid onto these row tracks, so the two controls sit on
+            one baseline even though only Title carries helper text. */}
+        {/* Kind moves into the focus bar rather than being duplicated there:
+            one control for one value, wherever it is rendered. Title stays put.
+            It is optional, but it is also the first thing a reader types for a
+            sermon, and burying it behind a disclosure to win 96 pixels would
+            trade the wrong thing away. */}
+        {/*
+          The facts, two to a row where two fit.
+
+          Kind and Date are both short and both are facts about the entry
+          rather than part of it; stacked one above the other they cost 112px
+          of a phone screen that the writing box needs. The breakpoint is in
+          `rem` so a reader who enlarges their text gets them stacked again
+          rather than squeezed — at 320px, or at any width once the text is
+          doubled, this is one column.
+
+          Title keeps a row of its own: it is the one here somebody actually
+          types a sentence into.
+        */}
+        {simpleKind ? (
+          <>
+            <div className="grid gap-4 min-[22.5rem]:grid-cols-2">
+              {focused ? null : (
+                <Select
+                  label="Kind"
+                  value={form.kind}
+                  onChange={(event) => update('kind', event.target.value as EntryKind)}
+                >
+                  {kindLabels}
+                </Select>
+              )}
+              {dateField}
+            </div>
+            <Field
+              label="Title"
+              hint={focused ? undefined : 'Optional. Filed by its date if you leave it blank.'}
+              value={form.title}
+              onChange={(event) => update('title', event.target.value)}
+            />
+          </>
+        ) : (
+        <div className="grid gap-4 min-[22.5rem]:grid-cols-2">
+          {focused ? null : (
+            <Select
+              label="Kind"
+              value={form.kind}
+              onChange={(event) => update('kind', event.target.value as EntryKind)}
+            >
+              {kindLabels}
+            </Select>
+          )}
+          <Field
+            label="Title"
+            /* The helper goes in focus mode and the label does not. Two wrapped
+               lines of "Optional. Left blank, the entry is filed by its date."
+               is 36px of the writing surface spent telling somebody who has
+               just asked for fewer words that a field is optional. */
+            hint={focused ? undefined : 'Optional. Filed by its date if you leave it blank.'}
+            value={form.title}
+            onChange={(event) => update('title', event.target.value)}
+          />
+        </div>)}
+
+        {/*
+          Somebody else's words, before the reader's and never among them.
+
+          The heading says "Provided notes", the line under it says who
+          provided them, and the text is rendered rather than put in a box the
+          reader can type into. That last part is the point: the moment a
+          church's outline is editable in the same way as Notes, it stops being
+          a quotation and starts being indistinguishable from the journal. The
+          only thing that can be done to it is to take it away.
+        */}
+        {form.sourceMaterial ? (
+          <section aria-labelledby={providedId} className="rounded-card border border-line-strong bg-raised p-4">
+            <h2 id={providedId} className={SECTION_HEADING}>
+              Provided notes
+            </h2>
+            <p className="mt-1 break-words text-sm text-ink-soft">
+              {describeProvenance(form.sourceMaterial)}
+              {form.sourceMaterial.speaker ? ` · ${form.sourceMaterial.speaker}` : ''}
+              {form.sourceMaterial.date ? ` · ${formatDay(form.sourceMaterial.date)}` : ''}
+              {` · Imported from ${form.sourceMaterial.filename}`}
+            </p>
+            {/*
+              `ink-soft`, not `ink-muted`. This sits on a RAISED panel, where
+              muted is 4.48:1 against #24282e at 12px — a hair under AA. It
+              passes at 5.06:1 on the ordinary background, which is why it went
+              unnoticed: the a11y sweep never renders this line, because its
+              fixtures have no provided notes to describe.
+            */}
+            <p className="mt-0.5 text-xs text-ink-soft">Not your own writing.</p>
+
+            <div className="measure mt-3 text-sm leading-relaxed text-ink">
+              <Markdown source={form.sourceMaterial.body} />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              {confirmingRemoveProvided ? (
+                <>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      update('sourceMaterial', null);
+                      setConfirmingRemoveProvided(false);
+                      setMessage('Provided notes removed. Your own writing is untouched.');
+                    }}
+                  >
+                    Yes, remove them
+                  </Button>
+                  <Button onClick={() => setConfirmingRemoveProvided(false)}>Keep them</Button>
+                </>
+              ) : (
+                <Button onClick={() => setConfirmingRemoveProvided(true)}>
+                  Remove provided notes
+                </Button>
+              )}
+              {!importingNotes ? (
+                <Button onClick={() => setImportingNotes(true)}>Import different notes</Button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {/* The way in. Restrained on purpose: most entries are typed from
+            nothing, and a large permanent control for a file most people will
+            never have would be the loudest thing on a blank form. */}
+        {importingNotes || shared ? (
+          <SermonNotesImport
+            replacing={form.sourceMaterial !== null}
+            incoming={shared}
+            // The panel is framed the way the way in was. Pressing a neutral
+            // "Import notes…" on a prayer and being told this is about notes
+            // your church handed out would undo the point of the neutral label.
+            church={form.kind === 'sermon'}
+            onCancel={() => {
+              setImportingNotes(false);
+              // Cancelling a shared document discards the candidate and frees
+              // the slot. Nothing was written, so there is nothing to undo.
+              setShared(null);
+              releaseIncomingDocument();
+            }}
+            onUse={(proposal) => {
+              setImportingNotes(false);
+              setShared(null);
+              releaseIncomingDocument();
+              setForm((current) => {
+                if (!current) return current;
+                const next: FormState = { ...current, sourceMaterial: proposal.material };
+                // Metadata may seed the entry's own fields, and only where the
+                // reader has not already put something there. Prose never
+                // does: `notes`, `reflection` and `prayer` are not touched by
+                // an import at all, on any path through this function.
+                const { title, date, speaker, scripture } = proposal.suggested;
+                if (title && !current.title.trim()) next.title = title;
+                if (date) next.date = date;
+                if (speaker && !current.speaker.trim()) next.speaker = speaker;
+                if (scripture?.length && current.scriptureRefs.length === 0) {
+                  next.scriptureRefs = scripture;
+                }
+                return next;
+              });
+              setMessage(
+                'Provided notes added. Your notes, reflection and prayer are still yours to write.',
+              );
+            }}
+          />
+        ) : sermonLayout ? (
+          /*
+            The two ways in, together and the same width.
+
+            A sermon is the entry kind somebody arrives at holding something —
+            a handout from the church, or a page they wrote themselves. Those
+            are alternatives, so they are offered as a pair and neither is
+            given more room than the other; the layout should not answer a
+            question the reader has not been asked yet.
+
+            Whichever is unavailable simply is not here, and the one that
+            remains fills the row: a phone with no camera gets a full-width
+            Import rather than a button beside a gap, and an entry that already
+            carries provided notes gets a full-width Scan.
+
+            Gone entirely while a page is being reviewed. The review takes the
+            full width, and a "Scan notes" button sitting above an open review
+            invites a second photograph — which `src/scan/pending.ts` is
+            explicit about: two pages waiting to be claimed is how one ends up
+            in the wrong entry.
+          */
+          !scanning && (!form.sourceMaterial || scanner.supported) ? (
+            <div>
+              <ActionRow>
+                {!form.sourceMaterial ? (
+                  /* "Import notes", not "Import church notes".
+
+                     Measured: the longer label needed 168px of a 169px column
+                     at 390px, so the row stacked on a phone rather than
+                     putting the two ways in side by side — which is what the
+                     arrangement is for. The line underneath still says whose
+                     notes they are. */
+                  <Button className="w-full" onClick={() => setImportingNotes(true)}>
+                    Import notes
+                  </Button>
+                ) : null}
+                {scanner.supported ? (
+                  <Button className="w-full" onClick={() => setScanning(true)}>
+                    Scan notes
+                  </Button>
+                ) : null}
+              </ActionRow>
+              <p className="measure mt-2 text-xs text-ink-muted">
+                {!form.sourceMaterial && scanner.supported
+                  ? 'A church handout, or a photo of a page. You choose where the text lands.'
+                  : !form.sourceMaterial
+                    ? 'A church handout. It is kept separately from your own writing.'
+                    : 'A photo of a page, read on this device. You choose where the text lands.'}
+              </p>
+            </div>
+          ) : null
+        ) : !form.sourceMaterial && !simpleKind ? (
+          quietImport
+        ) : null}
+
+        {/* Then the passage, then the topic — the sermon order, stated by the
+            DOM rather than by CSS, so a keyboard and a screen reader meet them
+            in the order they are seen. */}
+        {/* The sermon order, stated by the DOM rather than by CSS: the two
+            ways in, then what the entry is about, then the writing. */}
+        {filingFirst ? aboutRow : null}
+
+        {form.sourceMaterial ? (
+          <h2 className={SECTION_HEADING}>Your own writing</h2>
+        ) : null}
+
+        {/* Rule 4: what was taught and what it meant to me stay separate fields.
+            The separation is carried by the labels and their helper text, which
+            say what each is for — an outer "Notes" heading above a field already
+            labelled "Notes" said the same thing twice and bought nothing, and
+            wrapping a bordered textarea in a bordered card was a box in a box. */}
+        {/*
+          One action, in one place: next to the writing a scan would join.
+          Repeating it under every field would be noise, and it belongs here
+          because this is where paper notes are being copied in.
+
+          A sermon note offers it at the top instead, paired with Import, so it
+          must not appear twice.
+        */}
+        {scanner.supported && !scanning && !sermonLayout ? (
+          <div>
+            <Button variant="secondary" onClick={() => setScanning(true)}>
+              Scan notes
+            </Button>
+          </div>
+        ) : null}
+
+        {scanning ? (
+          <ScanNotes
+            existing={{
+              notes: form.notes.trim().length > 0,
+              providedNotes: (form.sourceMaterial?.body ?? '').trim().length > 0,
+            }}
+            owner={scanOwner()}
+            onAccept={acceptScanned}
+            onClose={() => setScanning(false)}
+          />
+        ) : null}
+
+
+        {simpleKind ? aboutRow : null}
+
+        {/* The box this kind is about, first, with the cursor in it. Then the
+            others, where they belong or where they hold words. */}
+        {mainBox === 'notes' || showExtras || held(form.notes) ? notesBox : null}
+        {mainBox === 'reflection' || showExtras || held(form.reflection) ? reflectionBox : null}
+        {mainBox === 'prayer' || (simpleKind && (showExtras || held(form.prayer)))
+          ? prayerBox
+          : null}
+
+        {/* One button, not a field at a time. On a sermon there is nothing to
+            add: every field is already on the sheet. */}
+        {simpleKind ? descendantsField : null}
+
+        {simpleKind ? (
+          <div>
+            <Button
+              ref={moreRef}
+              aria-expanded={moreOpen}
+              onClick={() => {
+                setMoreOpen((open) => !open);
+                // The panel's own toggle used to be what told the editor to
+                // read previously saved places and speakers. There is no
+                // panel on these kinds any more, so the button says it.
+                setDetailsOpen(true);
+              }}
+            >
+              {moreOpen ? 'Fewer fields' : 'Add more'}
+            </Button>
+          </div>
+        ) : null}
+
+        {/* Revealed with everything else, and below the button that revealed
+            it: a prayer's sheet is the prayer, and the file somebody may be
+            holding is a different errand. */}
+        {simpleKind && showExtras && !form.sourceMaterial ? quietImport : null}
+
+        {/* Promoted out of the Details panel deliberately. The passage is not
+            an optional extra — it is most of what the note is about, and behind
+            a collapsed disclosure it was never found. On a sermon note it has
+            moved further still, up to the top beside the two ways in. */}
+        {filingFirst || simpleKind ? null : aboutRow}
+
+        {/*
+          One disclosure, and only where a disclosure is the right shape.
+
+          On a sermon every field belongs to the sheet, and the panel keeps
+          them tidy behind a summary that lists what is inside it. On a prayer
+          or a reflection "Add more" is already the disclosure — the owner's
+          rule of 2026-12-31 — so a second one inside it was a box in a box,
+          and the companion website never had it. Revealed fields now land on
+          the page where the button is.
+        */}
+        {simpleKind ? (
+          showExtras || panelHolds ? (
+            <div className="space-y-8">{detailsBody}</div>
+          ) : null
+        ) : (
+        <details
+          open={detailsOpen}
+          onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
+          className="rounded-card border border-line bg-surface p-4"
+        >
+          <summary className="min-h-11 cursor-pointer py-2 text-ink">
+            <span className="font-medium">Details</span>
+            {/* The summary lists what is actually inside, and the list is
+                built from the same conditions that decide what is rendered.
+                A disclosure advertising something that is not in it sends a
+                reader in to look for it — which is worse than not listing it
+                at all. */}
+            <span className="ml-2 text-xs text-ink-muted">
+              {['Date', 'place']
+                .concat(showSpeaker ? ['speaker'] : [])
+                .concat(showSeries ? ['series'] : [])
+                .concat(['tags', 'links', 'prayer'])
+                .join(', ')}
+            </span>
+          </summary>
+
+          <div className="mt-4 space-y-8">{detailsBody}</div>
         </details>)}
+
 
         {/*
           Said once, when work is brought back, and then it goes away on the

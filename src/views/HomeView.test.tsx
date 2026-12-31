@@ -78,7 +78,7 @@ describe('HomeView', () => {
     // Sermon note, Prayer, Reflection, Read Scripture, Topics, Search — which
     // was the navigation again, in larger type. One button now, to the same
     // three-way choice the Write tab opens.
-    expect(screen.getByRole('link', { name: /Start writing/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /New entry/ })).toHaveAttribute(
       'href',
       '#/write',
     );

@@ -175,8 +175,8 @@ describe('then the passage, then the topic — in the DOM, not only on screen', 
     const [importIn, scanIn, passage, topic, notes] = readingOrder(container, [
       screen.getByRole('button', { name: 'Import notes' }),
       screen.getByRole('button', { name: 'Scan notes' }),
-      screen.getByLabelText('Add a passage'),
-      screen.getByLabelText('Add a topic'),
+      screen.getByRole('button', { name: 'Add passage' }),
+      screen.getByRole('button', { name: 'Add topic' }),
       screen.getByLabelText('Notes'),
     ]);
 
@@ -216,7 +216,7 @@ describe('focus mode keeps the writing surface, which is what it is for', () => 
     await ready();
 
     const before = readingOrder(container, [
-      screen.getByLabelText('Add a passage'),
+      screen.getByRole('button', { name: 'Add passage' }),
       screen.getByLabelText('Notes'),
     ]);
     expect(before[0], 'the sermon screen did not promote the passage').toBeLessThan(before[1]);
@@ -227,7 +227,7 @@ describe('focus mode keeps the writing surface, which is what it is for', () => 
     );
 
     const after = readingOrder(container, [
-      screen.getByLabelText('Add a passage'),
+      screen.getByRole('button', { name: 'Add passage' }),
       screen.getByLabelText('Notes'),
     ]);
     expect(after[1], 'focus mode still has the filing above the writing').toBeLessThan(after[0]);
@@ -281,7 +281,7 @@ describe('the arrangement is the sermon’s alone', () => {
 
     // The passage is still below the writing, and the topic still folded away.
     const [passage, reflection] = readingOrder(container, [
-      screen.getByLabelText('Add a passage'),
+      screen.getByRole('button', { name: 'Add passage' }),
       screen.getByLabelText('Reflection'),
     ]);
     expect(passage).toBeGreaterThan(reflection);
@@ -313,6 +313,6 @@ describe('the arrangement is the sermon’s alone', () => {
     const reflection = mount('reflection');
     await ready();
     expect(reflection.container.querySelector('details')).toBeNull();
-    expect(screen.getByLabelText('Add a topic'), 'a reflection hid its topics').toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add topic' }), 'a reflection hid its topics').toBeTruthy();
   });
 });

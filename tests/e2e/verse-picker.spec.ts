@@ -29,6 +29,14 @@ async function verseMode(page: Page, width = 390) {
   await page.goto('/#/entry/new');
   await page.waitForLoadState('networkidle');
   await expect(page.getByLabel('Notes', { exact: true })).toBeVisible({ timeout: 15_000 });
+  /*
+    The picker waits behind "Add passage" since 2026-12-31, so that the box
+    somebody came to type in is on the first screen. What is inside it — the
+    two modes, the book, the chapter, the verse and its end — is unchanged,
+    which is what every case below measures.
+  */
+  await page.getByRole('button', { name: 'Add passage' }).click();
+  await expect(page.getByLabel('Add a passage')).toBeVisible();
   await page.getByRole('radio', { name: 'A verse' }).check();
 }
 
@@ -83,7 +91,7 @@ test('book, chapter and verse each carry a real label and open in order', async 
   await expect(verse).toBeEnabled();
   await verse.selectOption('16');
 
-  const add = page.getByRole('button', { name: 'Add verse' });
+  const add = page.getByRole('button', { name: 'Add the chosen verse' });
   await expect(add).toBeEnabled();
 
   const box = await add.boundingBox();
@@ -115,7 +123,7 @@ test('a verse can be chosen with the keyboard alone, and reads naturally', async
   await page.getByLabel('Book', { exact: true }).selectOption('john');
   await page.getByLabel('Chapter', { exact: true }).selectOption('3');
   await page.getByLabel('Verse', { exact: true }).selectOption('16');
-  await page.getByRole('button', { name: 'Add verse' }).press('Enter');
+  await page.getByRole('button', { name: 'Add the chosen verse' }).press('Enter');
 
   // "John 3:16" — not "John 3:16-16", and not a start/end object.
   await expect(page.getByText('John 3:16', { exact: true })).toBeVisible();
@@ -128,7 +136,7 @@ test('a range reads as a range', async ({ page }) => {
   await page.getByLabel('Chapter', { exact: true }).selectOption('3');
   await page.getByLabel('Verse', { exact: true }).selectOption('16');
   await page.getByLabel('To verse', { exact: true }).selectOption('18');
-  await page.getByRole('button', { name: 'Add verse' }).click();
+  await page.getByRole('button', { name: 'Add the chosen verse' }).click();
 
   await expect(page.getByText('John 3:16-18', { exact: true })).toBeVisible();
 });

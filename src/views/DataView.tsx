@@ -508,7 +508,7 @@ export default function DataView() {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-serif text-2xl font-semibold">Your journal</h1>
+      <h1 className="font-serif text-2xl font-semibold">Backup &amp; Export</h1>
 
       {/*
         The lead, not the fine print. Amber carries none of the meaning on its

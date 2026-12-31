@@ -125,6 +125,7 @@ describe('Fast Capture does not wait for Scripture section data', () => {
     await screen.findByLabelText('Notes');
     expect(held.asked).toBe(0);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Add passage' }));
     fireEvent.change(screen.getByLabelText('Add a passage'), {
       target: { value: 'samaritan' },
     });
@@ -145,6 +146,7 @@ describe('Fast Capture does not wait for Scripture section data', () => {
     setup(<EntryEditor />, '#/entry/new?kind=sermon');
     await screen.findByLabelText('Notes');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Add passage' }));
     fireEvent.change(screen.getByLabelText('Add a passage'), {
       target: { value: 'samaritan woman' },
     });

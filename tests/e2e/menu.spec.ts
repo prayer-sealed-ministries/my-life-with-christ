@@ -40,7 +40,7 @@ test.describe('the menu on a phone', () => {
     await expect(panel(page)).toBeVisible();
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
 
-    const labels = ['Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search', 'Data & Backup', 'Settings', 'Help', 'About', 'Support this ministry'];
+    const labels = ['Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search', 'Backup & Export', 'Settings', 'Help', 'About', 'Support this ministry'];
     for (const label of labels) {
       await expect(panel(page).getByRole('link', { name: label, exact: true })).toBeVisible();
     }
@@ -68,14 +68,14 @@ test.describe('the menu on a phone', () => {
     }
   });
 
-  test('reaches Data & Backup, which is the existing journal page', async ({ page }) => {
+  test('reaches Backup & Export, which is the existing journal page', async ({ page }) => {
     await arrive(page, PHONE);
 
     await trigger(page).click();
-    await panel(page).getByRole('link', { name: 'Data & Backup', exact: true }).click();
+    await panel(page).getByRole('link', { name: 'Backup & Export', exact: true }).click();
 
     // The friendly name leads to the real page, not a new one.
-    await expect(page.getByRole('heading', { level: 1, name: 'Your journal' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Backup & Export' })).toBeVisible();
     await expect(page.getByRole('button', { name: /export everything/i })).toBeVisible();
   });
 

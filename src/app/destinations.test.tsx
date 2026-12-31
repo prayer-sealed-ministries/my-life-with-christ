@@ -47,10 +47,13 @@ describe('every menu destination is a real route', () => {
     expect(parseHash('/support')).toEqual({ name: 'support' });
   });
 
-  it('names Data & Backup for people, not for the database', () => {
+  it('names Backup & Export for people, not for the database', () => {
     const labels = SECONDARY.map((destination) => destination.label);
     expect(labels).toEqual([
-      'Data & Backup',
+      // One name everywhere, by the owner's rule of 2026-12-31: the menu, the
+      // button in Settings and the page's own heading all said something
+      // different.
+      'Backup & Export',
       'Settings',
       'Help',
       'About',

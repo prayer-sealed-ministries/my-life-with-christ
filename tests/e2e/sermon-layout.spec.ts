@@ -251,6 +251,10 @@ test('what a reader meets first is what a keyboard meets first', async ({ page }
 
   const landmarks = await page.evaluate(() => {
     const find = (selector: string) => document.querySelector(selector);
+    const byText = (text: string) =>
+      [...document.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === text,
+      ) ?? null;
     const byLabel = (text: string) => {
       const label = [...document.querySelectorAll('label')].find(
         (candidate) => candidate.textContent?.trim() === text,
@@ -260,8 +264,10 @@ test('what a reader meets first is what a keyboard meets first', async ({ page }
     const named: Array<[string, Element | null]> = [
       ['import', [...document.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === 'Import notes') ?? null],
-      ['passage', byLabel('Add a passage')],
-      ['topic', byLabel('Add a topic')],
+      // The pickers wait behind their own buttons now; what the order is about
+      // is where the way in sits, which is these.
+      ['passage', byText('Add passage')],
+      ['topic', byText('Add topic')],
       ['notes', byLabel('Notes')],
     ];
     const all = [...document.querySelectorAll('*')];
