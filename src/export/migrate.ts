@@ -790,14 +790,25 @@ export function migrateExport(raw: unknown, context: MigrationContext = {}): Mig
 
   const drafts = readDrafts(envelope.drafts, warnings);
   const draftIds = new Set<string>();
-  for (const draft of drafts) {
+  for (const [index, draft] of drafts.entries()) {
     if (draftIds.has(draft.id)) {
       throw new Error(`This journal contains the draft id "${draft.id}" more than once.`);
     }
     draftIds.add(draft.id);
     if (draft.entryId && !entryIds.has(draft.entryId)) {
-      throw new Error(
-        `Draft ${draft.id} refers to entry ${draft.entryId}, which is not present in this backup.`,
+      /*
+       * Unsaved changes to an entry that is not in this file.
+       *
+       * This used to refuse the whole journal, and the website had been
+       * writing such files: delete an entry with a draft open on it, or choose
+       * a draft without its entry, and the backup it handed over could not be
+       * restored here. Nothing about the words is in doubt, so they come in as
+       * writing of their own and the missing link is said out loud.
+       */
+      const { entryId, ...loose } = draft;
+      drafts[index] = loose;
+      warnings.push(
+        `An unfinished draft held changes to entry ${entryId}, which is not in this file. Its words are kept as a draft of their own.`,
       );
     }
   }

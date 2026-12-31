@@ -166,13 +166,30 @@ export async function buildContext(options: BuildArchiveOptions): Promise<Export
   const deleted = options.recentlyDeleted ?? [];
   const carried = options.includeRecentlyDeleted && !options.filter ? deleted : [];
 
+  /*
+   * No draft may name an entry this file does not hold.
+   *
+   * It happens when an entry is deleted in one tab and still being written in
+   * another: the later words are kept, and the entry they were changes to is
+   * left out. Every build before this one refuses a whole journal over a
+   * single draft like that, so the backup would be written, saved, and found
+   * to be useless on the day it was needed. The words travel as writing of
+   * their own instead, which is what they have become.
+   */
+  const inFile = new Set([...entries, ...carried].map((entry) => entry.id));
+  const drafts = (options.drafts ?? []).map((draft) => {
+    if (draft.entryId === undefined || inFile.has(draft.entryId)) return draft;
+    const { entryId: _notInThisFile, ...loose } = draft;
+    return loose;
+  });
+
   return {
     entries,
     recentlyDeleted: carried,
     recentlyDeletedOmitted: deleted.length - carried.length,
     // Absent for callers that do not have them — a context built for a preview
     // or a test is still a valid one.
-    drafts: options.drafts ?? [],
+    drafts,
     envelopeMetadata: options.filter ? [] : options.envelopeMetadata ?? [],
     filter: options.filter,
     excludedCount: Math.max(0, (options.allEntries?.length ?? entries.length) - entries.length),

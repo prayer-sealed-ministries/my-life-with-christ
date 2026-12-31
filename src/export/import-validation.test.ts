@@ -114,19 +114,24 @@ describe('journal import runtime validation', () => {
     expect(result.warnings.join(' ')).toMatch(/unrecognised.*preserved/i);
   });
 
-  it('rejects a draft whose parent is absent from the backup', () => {
-    expect(() =>
-      migrateExport(
-        envelope([entry()], [
-          {
-            id: 'draft-1',
-            entryId: 'missing-parent',
-            form: form(),
-            createdAt: '2026-10-11T10:01:00.000Z',
-            updatedAt: '2026-10-11T10:02:00.000Z',
-          },
-        ]),
-      ),
-    ).toThrow(/not present/i);
+  // This used to refuse the whole journal. The website had been handing people
+  // such files, so a refusal here was a backup that could not be restored.
+  it('keeps the words of a draft whose parent is absent, as a draft of its own', () => {
+    const result = migrateExport(
+      envelope([entry()], [
+        {
+          id: 'draft-1',
+          entryId: 'missing-parent',
+          form: form(),
+          createdAt: '2026-10-11T10:01:00.000Z',
+          updatedAt: '2026-10-11T10:02:00.000Z',
+        },
+      ]),
+    );
+    expect(result.entries).toHaveLength(1);
+    expect(result.drafts).toHaveLength(1);
+    expect(result.drafts[0]).not.toHaveProperty('entryId');
+    expect(result.drafts[0]!.form.notes).toBe(form().notes);
+    expect(result.warnings.join(' ')).toMatch(/missing-parent, which is not in this file/);
   });
 });

@@ -117,6 +117,51 @@ describe('an ordinary export', () => {
   });
 });
 
+/*
+ * The same entry open in two tabs: deleted in one, still being written in the
+ * other. Those words are a draft of an entry that is not in the file, and the
+ * importer used to refuse a whole journal over one of those. The export would
+ * have been written, saved, and found to be useless on the day it was needed.
+ */
+describe('a draft written after its entry was deleted', () => {
+  const LATER = {
+    id: 'later',
+    entryId: 'gone',
+    form: { ...FORM, notes: 'Written after the deletion' },
+    createdAt: '2026-12-21T09:00:00.000Z',
+    updatedAt: '2026-12-21T09:00:00.000Z',
+  };
+
+  it('travels as writing of its own, in a backup that opens again', async () => {
+    await db.putDraft(LATER);
+    const { json, archive } = await run();
+    expect(json.drafts?.map((d) => [d.id, 'entryId' in d])).toEqual([['later', false]]);
+
+    const target = await fresh();
+    await applyImport(await parseImport(archive.bytes), target, 'merge');
+    expect((await target.listDrafts()).map((d) => d.form.notes)).toEqual(['Written after the deletion']);
+  });
+
+  it('keeps its entry when the entry travels too', async () => {
+    await db.putDraft(LATER);
+    const { json, archive } = await run({ include: true });
+    expect(json.drafts?.map((d) => d.entryId)).toEqual(['gone', 'gone']);
+    await expect(parseImport(archive.bytes)).resolves.toBeTruthy();
+  });
+
+  it('does not make a file already written that way unopenable', async () => {
+    // The website wrote these until 2026-12-31: a draft of an entry that had
+    // been deleted, or that was not among the ones chosen.
+    const parsed = await parseImport(JSON.stringify({
+      format: 'journey-export', version: 1, exportedAt: '2026-12-30T09:00:00.000Z',
+      entries: [entry('live')], drafts: [LATER],
+    }));
+    expect(parsed.entries.map((e) => e.id)).toEqual(['live']);
+    expect(parsed.drafts.map((d) => [d.form.notes, 'entryId' in d])).toEqual([['Written after the deletion', false]]);
+    expect(parsed.warnings.join(' ')).toMatch(/unfinished draft/i);
+  });
+});
+
 describe('an export asked to include them', () => {
   it('keeps them in one labelled list, in one file', async () => {
     const { json, holding, readme, archive } = await run({ include: true });
