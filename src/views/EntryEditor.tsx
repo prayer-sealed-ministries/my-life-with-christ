@@ -57,6 +57,7 @@ import { shouldRestoreFocus } from '../lib/focus-restore';
 import { resolveFocusIntent } from '../lib/focus-intent';
 import { Autosaver, type AutosaveResult } from '../lib/autosave';
 import { formsEqualForRecovery, hasRecoverableDraftChanges, draftNeedsPromotion, promotedDraftMetadata } from '../lib/entry-draft';
+import { sameWords } from '../lib/entry-words';
 import {
   NO_DETAILS,
   recentDetails,
@@ -623,6 +624,8 @@ export default function EntryEditor({
   /** Read once per editor, and only after somebody asks for Details. */
   const detailsRead = useRef(false);
   const [saving, setSaving] = useState(false);
+  /* Said once per editor, not forever. See `entryWords` below. */
+  const twinWarned = useRef(false);
   const { showNotice } = useNotice();
   const { focused, enterFocus, exitFocus } = useFocusMode();
   const [message, setMessage] = useState('');
@@ -1728,6 +1731,28 @@ export default function EntryEditor({
       const preservation = sourceDraft && draftNeedsPromotion(sourceDraft)
         ? { preserveDraft: sourceDraft } : undefined;
       if (!targetId && preservation) patch._unmigrated = promotedDraftMetadata(undefined, sourceDraft);
+
+      // A save that would CREATE an entry whose words already exist says so
+      // once and keeps the draft. Narrowed by kind and by the text index so a
+      // long journal is not read in full on every save.
+      if (!targetId && !twinWarned.current) {
+        const probe = (patch.title ?? '').trim()
+          || [patch.notes, patch.reflection, patch.prayer].map((v) => (v ?? '').trim()).find(Boolean)?.slice(0, 40)
+          || '';
+        const nearby = probe
+          ? await storage.listEntries({ kinds: [patch.kind as Entry['kind']], text: probe }).catch(() => [])
+          : [];
+        const twin = nearby.find((candidate) => sameWords(patch, candidate));
+        if (twin) {
+          twinWarned.current = true;
+          setSaving(false);
+          setSaveError(
+            `You already have an entry with these words \u2014 \u201c${twin.title || 'Untitled'}\u201d, saved ${formatDay(twin.date)}. Press Save again to keep a second copy.`,
+          );
+          return;
+        }
+      }
+      twinWarned.current = false;
 
       const saved = targetId
         ? await storage.updateEntry(targetId, patch, { ...preservation, expectedEntry: canonicalEntry.current ?? undefined })
