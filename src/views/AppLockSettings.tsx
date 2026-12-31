@@ -228,11 +228,16 @@ export default function AppLockSettings() {
             {/* Said before it is turned on, not discovered afterwards. */}
             <p className="measure text-sm leading-relaxed text-ink-soft">
               {recoveryAvailable
-                ? 'If you forget this PIN, you can reset it by confirming your device’s screen lock. There is no other way in, and nobody can recover it for you.'
-                : 'This device has no screen lock set up, so there is no way to reset a forgotten PIN. Set a device screen lock first if you want that safety net.'}
+                ? `If you forget this PIN, you can reset it by confirming ${deviceOwnerName ?? 'your device’s screen lock'}. There is no other way in, and nobody can recover it for you.`
+                : 'This phone has no screen lock set up, so there would be no way back in if you forgot the PIN. App Lock will not switch on without one — set a device screen lock first, and nothing you have written is affected either way.'}
             </p>
             <div className="flex gap-2">
-              <Button type="submit" variant="primary" disabled={busy}>
+              {/*
+                Disabled rather than allowed-and-refused: the native side
+                refuses this on both phones now, and a button that accepts a
+                PIN and then says no has already asked somebody to choose one.
+              */}
+              <Button type="submit" variant="primary" disabled={busy || !recoveryAvailable}>
                 Turn on App Lock
               </Button>
               <Button type="button" onClick={closePanel} disabled={busy}>

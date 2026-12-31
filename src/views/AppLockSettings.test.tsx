@@ -115,11 +115,25 @@ describe('turning App Lock on', () => {
     ).toBeInTheDocument();
   });
 
-  it('warns when the device has no screen lock to fall back on', () => {
+  it('will not let App Lock be switched on where a forgotten PIN would trap the journal', () => {
     renderSettings({ enabled: false, recoveryAvailable: false });
     fireEvent.click(screen.getByRole('button', { name: 'Turn on App Lock' }));
 
-    expect(screen.getByText(/no way to reset a forgotten PIN/i)).toBeInTheDocument();
+    expect(screen.getByText(/no way back in if you forgot the PIN/i)).toBeInTheDocument();
+    // Said before a PIN is chosen, and the button cannot be pressed: the
+    // native side refuses this on both phones, and accepting a PIN only to
+    // reject it has already asked somebody to pick one.
+    const submit = screen.getAllByRole('button', { name: 'Turn on App Lock' }).at(-1)!;
+    expect(submit).toBeDisabled();
+    expect(screen.getByText(/nothing you have written is affected/i)).toBeInTheDocument();
+  });
+
+  it('names the device’s own check when there is one to fall back on', () => {
+    renderSettings({ enabled: false, recoveryAvailable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on App Lock' }));
+
+    expect(screen.getByText(/you can reset it by confirming/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Turn on App Lock' }).at(-1)!).not.toBeDisabled();
   });
 
   it('refuses a PIN that is too short, and sets nothing', async () => {

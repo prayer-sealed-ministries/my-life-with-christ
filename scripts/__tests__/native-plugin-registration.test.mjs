@@ -153,3 +153,40 @@ describe('what crosses the bridge', () => {
       .toEqual([]);
   });
 });
+
+describe('App Lock, on both phones', () => {
+  /**
+   * A forgotten PIN must never trap the journal.
+   *
+   * Recovery is the device's own screen lock and nothing else, so a phone
+   * without one has no way back: the PIN would be the only key. iPhone has
+   * refused to switch App Lock on in that case since December; Android did
+   * not, and could strand somebody with a journal they could not open.
+   *
+   * Asserted as source rather than behaviour because neither plugin runs
+   * here — and a wrong answer is not a failing screen, it is a person locked
+   * out of a lifetime of writing.
+   */
+  it('refuses to switch on where there is no way back in', () => {
+    const swift = readFileSync(join(IOS_APP, 'AppLockPlugin.swift'), 'utf8');
+    const java = readFileSync(join(ANDROID_SRC, 'AppLockPlugin.java'), 'utf8');
+
+    // Anchored at the `if`, so that disabling the guard with a `false &&`
+    // in front of it fails this — which an earlier, looser pattern did not.
+    for (const [name, source, guard, refusal] of [
+      ['iPhone', swift, /\bif !alreadyOn && !Self\.deviceOwnerAvailable\(\) \{/, /App Lock needs a passcode/],
+      ['Android', java, /\bif \(!alreadyOn && !deviceCredentialAvailable\(\)\) \{/, /App Lock needs a screen lock/],
+    ]) {
+      expect(source, `${name}: setPin has no guard against enabling without a device credential`)
+        .toMatch(guard);
+      expect(source, `${name}: the guard does not refuse in words a reader can act on`)
+        .toMatch(refusal);
+    }
+
+    // And neither one deletes anything when a PIN is wrong, however often.
+    for (const [name, source] of [['iPhone', swift], ['Android', java]]) {
+      const verify = source.slice(source.indexOf('verifyPin'), source.indexOf('setPin'));
+      expect(verify, `${name}: verifyPin reaches for a delete`).not.toMatch(/clearAll|deleteEntry|DELETE FROM/);
+    }
+  });
+});
