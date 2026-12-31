@@ -11,13 +11,13 @@
  * promising results — or a label offering to search them — would be a lie.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { hasOutlineTitles } from '../app/data';
 import { useSectionsOptional, type Sections } from '../app/sections';
 import { Link, useRouter, type Route } from '../app/router';
 import { useStorageQuery } from '../app/storage';
-import { EmptyState, Field, LiveRegion, Spinner } from '../components/ui';
+import { Button, EmptyState, Field, LiveRegion, Spinner } from '../components/ui';
 import { formatDay } from '../lib/dates';
 import { ENTRY_KINDS, ENTRY_KIND_LABELS } from '../lib/entry-kinds';
 import {
@@ -37,20 +37,21 @@ import type { Entry, EntryKind } from '../types';
 const DEBOUNCE_MS = 200;
 
 /**
- * Outline matches are capped for rendering.
+ * How many results are DRAWN at once, and why there is no cap on how many are
+ * found.
  *
- * A two-letter query matches hundreds of the 1,312 entries. The count is always
- * honest about the total; only the list is trimmed.
- */
-const OUTLINE_LIMIT = 50;
-/**
- * How many journal results are rendered.
+ * There used to be a hard 50 on both lists, with the rest simply unreachable:
+ * a journal's fifty-first match could not be opened at all, and the heading
+ * counted the capped list rather than the real one. The owner's rule of
+ * 2026-12-31 is that search has no 50-result limit.
  *
- * The search itself covers the whole journal — this caps what is drawn, not
- * what is looked at. A lifetime of entries must never become a lifetime of
- * cards on one page.
+ * So the search is uncapped and the count is the true total; this is only how
+ * much is rendered before the rest arrives. More is drawn automatically as the
+ * reader nears the end of the list, and a button does the same for anyone not
+ * scrolling — nothing is behind a decision they have to make. A lifetime of
+ * entries still must not become a lifetime of cards built in one frame.
  */
-const ENTRY_LIMIT = 50;
+const PAGE_SIZE = 50;
 
 /**
  * The default for "no kinds selected".
@@ -60,6 +61,105 @@ const ENTRY_LIMIT = 50;
  * the whole journal would re-run on each one.
  */
 const EMPTY_KINDS: EntryKind[] = [];
+
+/**
+ * Draw a long list a page at a time, without ever hiding the rest of it.
+ *
+ * Two ways forward on purpose. The sentinel extends the list as somebody
+ * scrolls towards the end, so the common case needs no decision at all; the
+ * button does the same for a reader who is not scrolling, for a keyboard, for
+ * a screen reader, and for any environment without `IntersectionObserver` —
+ * which includes the test runner, so the button is what the tests press and
+ * the feature cannot be reachable only by a gesture.
+ *
+ * `resetKey` is the query and its filters: a new search starts at the top
+ * again. Resetting on the total instead would quietly keep page three open
+ * when a different query happened to match the same number of entries.
+ */
+/**
+ * The rest of a long list: a sentinel that extends it on approach, and a
+ * button that says how many are left.
+ *
+ * Both, always, while anything remains. The sentinel is the pleasant path and
+ * is invisible; the button is the one a keyboard, a screen reader or a test
+ * can reach, and it says the true remaining count rather than "more".
+ */
+function MoreResults({
+  shown,
+  total,
+  noun,
+  sentinelRef,
+  onShowMore,
+}: {
+  shown: number;
+  total: number;
+  noun: string;
+  sentinelRef: React.Ref<HTMLDivElement>;
+  onShowMore: () => void;
+}) {
+  const remaining = total - shown;
+  if (remaining <= 0) return null;
+  return (
+    <>
+      <div ref={sentinelRef} aria-hidden="true" className="h-px" />
+      <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+        <Button variant="secondary" size="compact" onClick={onShowMore}>
+          Show {Math.min(remaining, PAGE_SIZE)} more
+        </Button>
+        <span>
+          {shown} of {total} {noun} shown.
+        </span>
+      </p>
+    </>
+  );
+}
+
+function useProgressiveList(total: number, resetKey: string, step = PAGE_SIZE) {
+  const [shown, setShown] = useState(step);
+  const [seenKey, setSeenKey] = useState(resetKey);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  // A new search starts at the top. Adjusted during render rather than in an
+  // effect, which is React's own guidance and avoids rendering one frame of
+  // the previous query's page three.
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey);
+    setShown(step);
+  }
+
+  const showMore = useCallback(
+    () => setShown((current) => Math.min(total, current + step)),
+    [total, step],
+  );
+
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || shown >= total) return;
+    if (typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Two cases, because measuring this in a browser showed the obvious
+        // one is not enough. Approaching the end is the ordinary one. The
+        // other is a fast scroll that lands BELOW the sentinel: it never
+        // intersects, so a reader who flings the page gets no more results
+        // and no sign of why. A sentinel that has gone off the top has been
+        // passed, which is the same request.
+        if (entries.some((entry) => entry.isIntersecting || entry.boundingClientRect.bottom < 0)) {
+          showMore();
+        }
+      },
+      // Start fetching before the reader arrives, so the list rarely ends
+      // under them.
+      { rootMargin: '800px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown, total, showMore]);
+
+  return { shown: Math.min(shown, total), sentinel, showMore };
+}
+
+
 
 /*
  * There is deliberately no list of kinds here.
@@ -573,7 +673,7 @@ export default function SearchView({
   );
 
   const ranked = useMemo(
-    () => (needle ? searchJournal(needle, all, { kinds, year: yearFilter, limit: ENTRY_LIMIT }) : []),
+    () => (needle ? searchJournal(needle, all, { kinds, year: yearFilter }) : []),
     [needle, all, kinds, yearFilter],
   );
 
@@ -589,10 +689,19 @@ export default function SearchView({
   const unfilteredCount = useMemo(
     () =>
       needle && filtered && ranked.length === 0
-        ? searchJournal(needle, all, { limit: ENTRY_LIMIT }).length
+        ? searchJournal(needle, all).length
         : 0,
     [needle, all, filtered, ranked.length],
   );
+
+  /*
+    How much of each list is on screen.
+
+    Keyed by the query and its filters so a new search starts at the top; see
+    `useProgressiveList`.
+  */
+  const resetKey = `${needle}\u0000${kinds.join(',')}\u0000${yearFilter ?? ''}`;
+  const journalPage = useProgressiveList(ranked.length, resetKey);
 
   /** Only computed when nothing was found, so it costs nothing in the normal case. */
   const suggestions = useMemo(
@@ -622,6 +731,7 @@ export default function SearchView({
     () => searchOutlines(needle.toLowerCase(), sections),
     [needle, sections],
   );
+  const outlinePage = useProgressiveList(outlineMatches.length, resetKey);
 
   /**
    * Everything that is not the journal: a typed reference, topics, books.
@@ -907,11 +1017,20 @@ export default function SearchView({
               ) : null}
             </div>
           ) : (
-            <ul className={RESULT_LIST}>
-              {ranked.map((hit) => (
-                <EntryResult key={hit.entry.id} hit={hit} />
-              ))}
-            </ul>
+            <>
+              <ul className={RESULT_LIST}>
+                {ranked.slice(0, journalPage.shown).map((hit) => (
+                  <EntryResult key={hit.entry.id} hit={hit} />
+                ))}
+              </ul>
+              <MoreResults
+                shown={journalPage.shown}
+                total={ranked.length}
+                noun="entries"
+                sentinelRef={journalPage.sentinel}
+                onShowMore={journalPage.showMore}
+              />
+            </>
           )}
         </section>
       ) : null}
@@ -937,16 +1056,17 @@ export default function SearchView({
           ) : (
             <>
               <ul className={RESULT_LIST}>
-                {outlineMatches.slice(0, OUTLINE_LIMIT).map((match) => (
+                {outlineMatches.slice(0, outlinePage.shown).map((match) => (
                   <OutlineResult key={match.id} match={match} />
                 ))}
               </ul>
-              {outlineMatches.length > OUTLINE_LIMIT ? (
-                <p className="mt-3 text-sm text-ink-soft">
-                  Showing the first {OUTLINE_LIMIT} of {outlineMatches.length}. Narrow the search to
-                  see fewer.
-                </p>
-              ) : null}
+              <MoreResults
+                shown={outlinePage.shown}
+                total={outlineMatches.length}
+                noun="passages"
+                sentinelRef={outlinePage.sentinel}
+                onShowMore={outlinePage.showMore}
+              />
             </>
           )}
         </section>
