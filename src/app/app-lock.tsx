@@ -165,6 +165,10 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
   // app: there is no timer that can fire while somebody is writing.
   useEffect(() => {
     return source.subscribe((active) => {
+      // Somebody may be coming back from the phone's settings, having added the
+      // screen lock this app asked for. Whether a forgotten PIN can be reset,
+      // and whether App Lock can be turned on at all, both depend on it.
+      if (active) void refresh().catch(() => undefined);
       if (!enabledRef.current) return;
 
       if (!active) {
@@ -201,7 +205,7 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
       setLockError('App Lock could not verify the app lifecycle. Your journal remains hidden.');
       setPhase('locked');
     });
-  }, [appLock, source]);
+  }, [appLock, source, refresh]);
 
   /**
    * Let a penalty expire on its own.

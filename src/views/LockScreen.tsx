@@ -236,6 +236,16 @@ export default function LockScreen() {
             </p>
           </div>
         )}
+
+        {/* The way back when the phone's own screen lock has been removed since.
+            Silence here reads as a journal that is gone. */}
+        {!lockError && mode === 'unlock' && !recoveryAvailable && (
+          <p className="text-center text-sm leading-relaxed text-ink-soft">
+            Forgotten your PIN? It is reset with your phone&rsquo;s own screen lock, and this phone
+            does not have one now. Add one in your phone&rsquo;s settings, then come back here.
+            Everything you have written is still here.
+          </p>
+        )}
       </div>
     </main>
   );
