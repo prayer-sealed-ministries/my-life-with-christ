@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { hasOutlineTitles } from '../app/data';
 import { useSectionsOptional, type Sections } from '../app/sections';
+import { passageRouteFor } from '../lib/passage-route';
 import { Link, useRouter, type Route } from '../app/router';
 import { useStorageQuery } from '../app/storage';
 import { Button, EmptyState, Field, LiveRegion, Spinner } from '../components/ui';
@@ -532,22 +533,6 @@ function ClearFilters({ onClear, className = '' }: { onClear: () => void; classN
       Clear filters
     </button>
   );
-}
-
-/**
- * Where a typed reference should land.
- *
- * The segment holding it, when one exists — under `refs-only` that is the whole
- * chapter, under `full` it is whichever outline entry covers the verse.
- */
-function passageRouteFor(
-  ref: { book: string; chapterStart: number; verseStart: number },
-  sections: Sections,
-) {
-  const segment = sections.segmentContaining(ref.book, ref.chapterStart, ref.verseStart);
-  return segment
-    ? ({ name: 'passage', bookId: ref.book, segmentId: segment.id } as const)
-    : ({ name: 'book', bookId: ref.book } as const);
 }
 
 export default function SearchView({

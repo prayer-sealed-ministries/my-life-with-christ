@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+import { RouterProvider } from '../app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import BrowseView from './BrowseView';
@@ -35,16 +37,30 @@ function bookLinks(): HTMLElement[] {
 }
 
 function typeFilter(value: string) {
-  fireEvent.change(screen.getByLabelText('Find a book'), { target: { value } });
+  fireEvent.change(screen.getByLabelText('Find a book, or type a reference'), { target: { value } });
 }
 
 // Vitest is not running with globals, so Testing Library's automatic cleanup
 // never registers itself. Without this, every render piles up in one document.
 afterEach(cleanup);
 
+/**
+ * The real router, because this view now reads it.
+ *
+ * "Go to John 3" navigates, and a view that navigates is a view that needs a
+ * router — a stub would be a second implementation of the thing being tested.
+ */
+function renderBrowse() {
+  return render(
+    <RouterProvider>
+      <BrowseView />
+    </RouterProvider>,
+  );
+}
+
 describe('BrowseView', () => {
   it('lists all 66 books in canonical order, each linking to its book route', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     const links = bookLinks();
     expect(links).toHaveLength(canonBooks.length);
@@ -60,7 +76,7 @@ describe('BrowseView', () => {
   });
 
   it('starts at h1 and uses h2 for the two testaments, skipping no level', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
@@ -74,7 +90,7 @@ describe('BrowseView', () => {
   });
 
   it('shows each book’s chapter count, and its outline entry count when there is one', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     const genesis = screen.getByRole('link', { name: /Genesis/ });
     const obadiah = screen.getByRole('link', { name: /Obadiah/ });
@@ -119,7 +135,7 @@ describe('BrowseView', () => {
   });
 
   it('narrows the list as you type and announces the result count politely', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     typeFilter('john');
 
@@ -143,7 +159,7 @@ describe('BrowseView', () => {
   });
 
   it('matches the id spelling too, and gets the singular announcement right', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     typeFilter('1sam');
 
@@ -153,7 +169,7 @@ describe('BrowseView', () => {
   });
 
   it('keeps a keyboard user’s place when the filter is cleared', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     typeFilter('john');
 
@@ -164,11 +180,11 @@ describe('BrowseView', () => {
     // Clearing unmounts the button that was just pressed. Focus must land back
     // on the field, not on <body>, which would lose the user's place entirely.
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByLabelText('Find a book'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Find a book, or type a reference'));
   });
 
   it('does not claim matches for punctuation that filters nothing', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     // "!!!" normalizes away to nothing, so every book is still on screen. The
     // announcement has to describe what is shown, not what was typed.
@@ -179,7 +195,7 @@ describe('BrowseView', () => {
   });
 
   it('offers Topics at the top, because that is where it lives now', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     const topics = screen.getByRole('link', { name: /Scripture by topic/ });
     expect(topics).toHaveAttribute('href', '#/topics');
@@ -194,7 +210,7 @@ describe('BrowseView', () => {
   });
 
   it('keeps Topics on screen while the book list is filtered away', () => {
-    render(<BrowseView />);
+    renderBrowse();
     typeFilter('zzzz');
 
     expect(bookLinks()).toHaveLength(0);
@@ -202,7 +218,7 @@ describe('BrowseView', () => {
   });
 
   it('says so when nothing matches, and clears back to the full list', () => {
-    render(<BrowseView />);
+    renderBrowse();
 
     typeFilter('zzzz');
 
