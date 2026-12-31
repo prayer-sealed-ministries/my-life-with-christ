@@ -98,9 +98,25 @@ final class ScannedPdfAcceptanceUITests: XCTestCase {
         */
         let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
 
+        /*
+          Only query a process that is actually running.
+
+          The picker is a remote view, and the process hosting it may not have
+          spawned yet — or may be a different one. Querying a bundle id with no
+          running process does not return nothing: it THROWS
+          `kAXErrorServerNotFound`, which fails the test on the harness rather
+          than on the app. On a device that is the normal case, because Files
+          is not already running unless somebody has opened it.
+        */
+        func roots() -> [XCUIApplication] {
+            var out: [XCUIApplication] = [app]
+            if files.state != .notRunning { out.append(files) }
+            return out
+        }
+
         func firstMatch(_ predicate: NSPredicate) -> XCUIElement? {
-            for root in [app, files] {
-                let found = root!.descendants(matching: .any).matching(predicate).firstMatch
+            for root in roots() {
+                let found = root.descendants(matching: .any).matching(predicate).firstMatch
                 if found.exists { return found }
             }
             return nil
@@ -122,6 +138,19 @@ final class ScannedPdfAcceptanceUITests: XCTestCase {
         _ = tapWhenFound(NSPredicate(format: "label CONTAINS[c] 'On My iPhone'"), timeout: 20)
 
         /*
+          A fixture may sit in Downloads rather than at the top level.
+
+          Anything staged through Safari lands in On My iPhone / Downloads,
+          which is one level below where this looked. Try the top level first —
+          that is where a file saved from a share sheet goes — and only descend
+          when the fixture is not there, so the common case costs nothing.
+        */
+        let named = NSPredicate(format: "label CONTAINS %@", name)
+        if firstMatch(named) == nil {
+            _ = tapWhenFound(NSPredicate(format: "label BEGINSWITH[c] 'Downloads'"), timeout: 10)
+        }
+
+        /*
           If the fixture never appears, stop with the reason rather than fail.
 
           Measured on the iOS 26.5 simulator, Xcode 27: the picker opens and is
@@ -139,7 +168,7 @@ final class ScannedPdfAcceptanceUITests: XCTestCase {
           device or a person tapping through it.
         */
         try XCTSkipUnless(
-            tapWhenFound(NSPredicate(format: "label CONTAINS %@", name), timeout: 45),
+            tapWhenFound(named, timeout: 45),
             "The document picker's contents are not exposed to XCUITest on this "
             + "simulator, so \(name) cannot be selected from here. Not an app defect: "
             + "the fixture is present in the file provider's storage.")
