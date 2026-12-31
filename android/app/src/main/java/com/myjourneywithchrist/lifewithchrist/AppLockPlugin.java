@@ -141,7 +141,28 @@ public class AppLockPlugin extends Plugin {
             return;
         }
 
-        if (store.isEnabled() && !authorised(call.getString("currentPin"))) {
+        /*
+          A forgotten PIN must never trap the journal.
+
+          Recovery here is the device's own screen lock and nothing else, so a
+          phone without one has no way back: the PIN would be the only key, and
+          forgetting it would mean a journal nobody could open. iPhone has
+          refused this since December; Android did not, and could strand
+          somebody. The honest answer is to say so before the PIN is accepted
+          rather than after.
+
+          A reader who later REMOVES their screen lock still has their PIN and
+          is not locked out by this; what they lose is the way back if they
+          forget it, which is the same on both phones and is said in Settings.
+        */
+        boolean alreadyOn = store.isEnabled();
+        if (!alreadyOn && !deviceCredentialAvailable()) {
+            call.reject(
+                    "App Lock needs a screen lock on this phone. Without one there is no way "
+                            + "back in if you forget your PIN.");
+            return;
+        }
+        if (alreadyOn && !authorised(call.getString("currentPin"))) {
             call.reject("App Lock could not confirm it was you.");
             return;
         }
