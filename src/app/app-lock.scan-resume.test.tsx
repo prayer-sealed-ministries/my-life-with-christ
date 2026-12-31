@@ -101,6 +101,7 @@ function fakeLock(correctPin = PIN) {
     failures,
     lastFailureAt: null,
     recoveryAvailable: false,
+    deviceOwnerName: null,
     now,
   });
   const lock: AppLock = {
@@ -116,6 +117,7 @@ function fakeLock(correctPin = PIN) {
     disable: async () => {},
     setTimeout: async () => {},
     authenticateDeviceCredential: async () => false,
+    unlockWithDeviceOwner: async () => false,
     setRecentsPrivacy: async () => {},
   };
   return lock;

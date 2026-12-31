@@ -26,6 +26,7 @@ const spies = () => ({
   setTimeout: vi.fn(async () => {}),
   setRecentsPrivacy: vi.fn(async () => {}),
   authenticateDeviceCredential: vi.fn(async () => true),
+  unlockWithDeviceOwner: async () => false,
 });
 
 function renderSettings(options: {
@@ -43,6 +44,7 @@ function renderSettings(options: {
       failures: 0,
       lastFailureAt: null,
       recoveryAvailable: options.recoveryAvailable ?? true,
+      deviceOwnerName: null,
       now: { elapsedMs: 0, bootId: 'b' },
     }),
     now: async () => ({ elapsedMs: 0, bootId: 'b' }),
@@ -61,10 +63,12 @@ function renderSettings(options: {
     enabled: options.enabled,
     timeoutMs: 0,
     recoveryAvailable: options.recoveryAvailable ?? true,
+    deviceOwnerName: null,
     penaltyMs: 0,
     failures: 0,
     lockError: null,
     unlock: async () => true,
+    unlockByDeviceOwner: async () => false,
     refresh: async () => {},
     lockNow: () => {},
   };

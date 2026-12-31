@@ -65,6 +65,11 @@ public class AppLockPlugin extends Plugin {
         result.put("lastFailureElapsedMs", store.lastFailureElapsed());
         result.put("lastFailureBootId", store.lastFailureBootId());
         result.put("recoveryAvailable", deviceCredentialAvailable());
+        // What to call it on the button. Android has no way to ask whether the
+        // screen lock is a fingerprint, a face or a pattern without the
+        // biometric libraries, and the name has to be true, so this says the
+        // one thing that is: the device's own lock.
+        result.put("deviceOwnerName", deviceCredentialAvailable() ? "your screen lock" : null);
         result.put("elapsedMs", SystemClock.elapsedRealtime());
         result.put("bootId", AppLockStore.bootId());
         call.resolve(result);
@@ -231,6 +236,47 @@ public class AppLockPlugin extends Plugin {
         }
 
         startActivityForResult(call, intent, "deviceCredentialResult");
+    }
+
+    /**
+     * The ordinary way in, for a reader who would rather not type the PIN.
+     *
+     * The same proof as recovery, asked for a different reason and granting
+     * nothing beyond this unlock: no recovery grant is recorded here, so it
+     * cannot be used to change the PIN.
+     */
+    @PluginMethod
+    public void unlockWithDeviceOwner(PluginCall call) {
+        if (!store.isEnabled()) {
+            JSObject payload = new JSObject();
+            payload.put("ok", false);
+            call.resolve(payload);
+            return;
+        }
+        if (!deviceCredentialAvailable()) {
+            call.reject("This device has no screen lock set up.");
+            return;
+        }
+
+        KeyguardManager keyguard =
+                (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        Intent intent = keyguard.createConfirmDeviceCredentialIntent(
+                "Unlock My Life With Christ",
+                "Use your device screen lock to open your journal.");
+        if (intent == null) {
+            call.reject("This device has no screen lock set up.");
+            return;
+        }
+
+        startActivityForResult(call, intent, "unlockResult");
+    }
+
+    @ActivityCallback
+    private void unlockResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject payload = new JSObject();
+        payload.put("ok", result.getResultCode() == Activity.RESULT_OK);
+        call.resolve(payload);
     }
 
     @ActivityCallback

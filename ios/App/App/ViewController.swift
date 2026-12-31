@@ -31,5 +31,6 @@ class ViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(JourneyDocumentsPlugin())
         bridge?.registerPluginInstance(ScanNotesPlugin())
+        bridge?.registerPluginInstance(AppLockPlugin())
     }
 }

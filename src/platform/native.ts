@@ -175,7 +175,11 @@ export const nativeSharer: Sharer = {
  * `src/platform/` is for: the capability genuinely differs, and the views stay
  * unaware.
  */
-const appLockForPlatform = () => (nativePlatform() === 'android' ? nativeAppLock : webAppLock);
+/* Both native editions now enforce App Lock: Android through the Keystore,
+   iOS through the Keychain and the device owner check. The web edition
+   still cannot, and says so rather than pretending. */
+const appLockForPlatform = () =>
+  nativePlatform() === 'android' || nativePlatform() === 'ios' ? nativeAppLock : webAppLock;
 
 /** The native platform, assembled. */
 import { nativePageScanner } from './native-scan';

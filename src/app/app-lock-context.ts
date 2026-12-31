@@ -26,11 +26,15 @@ export interface AppLockContextValue {
   enabled: boolean;
   timeoutMs: number;
   recoveryAvailable: boolean;
+  /** What this device calls its owner check, or null where there is none. */
+  deviceOwnerName: string | null;
   /** Milliseconds before another attempt is accepted; 0 when none is owed. */
   penaltyMs: number;
   failures: number;
 
   unlock(pin: string): Promise<boolean>;
+  /** Unlock by Face ID, Touch ID or the device passcode instead of the PIN. */
+  unlockByDeviceOwner(): Promise<boolean>;
   refresh(): Promise<void>;
   /** Re-lock immediately — used after disabling, and by tests. */
   lockNow(): void;

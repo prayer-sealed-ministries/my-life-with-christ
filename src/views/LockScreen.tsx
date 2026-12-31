@@ -29,7 +29,8 @@ import { usePlatform } from '../platform/context';
 type Mode = 'unlock' | 'recover';
 
 export default function LockScreen() {
-  const { unlock, penaltyMs, recoveryAvailable, refresh, lockError } = useAppLock();
+  const { unlock, unlockByDeviceOwner, penaltyMs, recoveryAvailable, deviceOwnerName, refresh, lockError } =
+    useAppLock();
   const { appLock } = usePlatform();
 
   const [mode, setMode] = useState<Mode>('unlock');
@@ -56,6 +57,29 @@ export default function LockScreen() {
       }
     } catch {
       setMessage('That PIN could not be checked.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * The ordinary way in on a phone that has one.
+   *
+   * Offered above the PIN rather than beside it, because it is what most
+   * people will use. The PIN stays on screen underneath: a face that is not
+   * recognised must never be a journal that cannot be opened.
+   */
+  const onDeviceOwner = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const ok = await unlockByDeviceOwner();
+      // A cancelled or failed check is not an error to explain at length, and
+      // it must not say anything about the journal behind it.
+      if (!ok) setMessage('That was not confirmed. Enter your PIN instead.');
+    } catch {
+      setMessage('This device could not confirm it was you. Enter your PIN instead.');
     } finally {
       setBusy(false);
     }
@@ -123,6 +147,20 @@ export default function LockScreen() {
             </p>
           ) : mode === 'unlock' ? (
             <form onSubmit={onUnlock} className="space-y-4" noValidate>
+              {deviceOwnerName ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="w-full"
+                    disabled={busy || blocked}
+                    onClick={() => void onDeviceOwner()}
+                  >
+                    Use {deviceOwnerName}
+                  </Button>
+                  <p className="text-center text-xs text-ink-soft">or enter your PIN</p>
+                </>
+              ) : null}
               <Field
                 label="PIN"
                 hint={`${PIN_MIN_DIGITS} to ${PIN_MAX_DIGITS} digits.`}

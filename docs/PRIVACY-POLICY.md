@@ -66,8 +66,29 @@ What protects it is your device: its passcode, its screen lock and its own
 encryption. If somebody can unlock your phone or use your browser, they can
 read your journal.
 
-**There is an extra App Lock on Android only.** There is no App Lock on iPhone
-and none on the website. We would rather say so than leave you to find out.
+**There is an extra App Lock on iPhone and on Android.** It is off until you
+turn it on. On iPhone you open the app with Face ID, Touch ID or your passcode,
+or with a PIN of your own; on Android you use the PIN, and your screen lock is
+the way back in if you forget it. While App Lock is on, the app also keeps your
+journal out of the app switcher, so flicking between open apps does not show
+what you were writing.
+
+Your PIN is never stored. What is stored on the phone is a check value that can
+say whether a PIN is right and can never produce the PIN itself — on iPhone in
+the Keychain, on Android in the Keystore — and it never leaves that phone, never
+syncs, and is not in any backup. Wrong guesses make you wait longer, and that
+waiting survives force-quitting the app.
+
+**A forgotten PIN never erases anything.** There is no number of wrong attempts
+that deletes a journal. If you forget the PIN, confirming that you are the
+owner of the phone — Face ID, Touch ID or the device passcode — lets you set a
+new one, and your entries are untouched. On iPhone, App Lock will not switch on
+at all unless the phone has a passcode, because without one there would be no
+way back.
+
+**There is no App Lock on the website.** A browser has no Keychain and no
+device credential, so a lock there would be a gesture rather than a
+protection, and we would rather say so than offer one.
 
 When you open a password-protected file that you made yourself, your password
 is used on your own device and is never sent anywhere. There is no way to
