@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import BookView from './BookView';
@@ -186,10 +186,11 @@ describe('BookView', () => {
         GENESIS_SEGMENTS.find((segment) => segment.kind === 'uncovered')!;
       expect(gap.kind).toBe('uncovered');
 
-      // Anchored, and stopped at a word boundary: under `refs-only` the
-      // reference is `Genesis 1`, which is a prefix of `Genesis 10` through
-      // `Genesis 19` and matches eleven links unanchored.
-      const link = screen.getByRole('link', {
+      // Anchored, stopped at a word boundary, and scoped to the Passages
+      // list: under `refs-only` the reference is `Genesis 1`, which is a
+      // prefix of `Genesis 10` through `Genesis 19`, and the chapter list
+      // names its numbers the same way — "Genesis 1" is a chapter button too.
+      const link = within(screen.getByRole('list', { name: /^Passages/ })).getByRole('link', {
         name: new RegExp(`^${escapeForRegExp(gap.ref)}\\b`),
       });
       expect(link).toHaveAttribute('href', `#/passage/genesis/${gap.id}`);
@@ -207,8 +208,10 @@ describe('BookView', () => {
         expect(screen.getByText(/read it and add your own note/i)).toBeInTheDocument();
       }
 
-      // Same element, same affordance as its outline-backed neighbour.
-      const covered = screen.getByRole('link', {
+      // Same element, same affordance as its outline-backed neighbour. Scoped
+      // for the same reason as above: under `refs-only` the first segment's
+      // title is a reference, which the chapter list also uses as a name.
+      const covered = within(screen.getByRole('list', { name: /^Passages/ })).getByRole('link', {
         name: new RegExp(`^${escapeForRegExp(segmentTitle(GENESIS_SEGMENTS[0]))}\\b`),
       });
       expect(link.tagName).toBe(covered.tagName);
