@@ -5,6 +5,10 @@ deliberately not designed yet.
 
 ## What exists
 
+**What has been sent cannot be taken back.** Sharing hands a file or some text to
+the operating system. Nothing is published, so there is nothing to withdraw, and
+no screen or document may suggest that there is.
+
 One saved entry, sent from the reader's own device, through the operating
 system's share sheet.
 

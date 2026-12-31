@@ -4,7 +4,9 @@
 - **Contact:** support@prayersealed.org
 - **Covers:** the My Life With Christ app for iPhone and Android, **and** the
   web companion at journal.prayersealed.org
-- **Last updated:** 29 December 2026
+- **Last updated:** 31 December 2026
+- **Not released yet:** the iPhone app. What this policy says about it describes
+  the version being prepared. The website is live now.
 
 ---
 
@@ -64,7 +66,8 @@ among them, because it never leaves your browser.
 **The app does not add a password or encryption of its own to your journal.**
 What protects it is your device: its passcode, its screen lock and its own
 encryption. If somebody can unlock your phone or use your browser, they can
-read your journal.
+read your journal. App Lock, below, puts one more step in the way on a phone,
+but not for somebody who knows your phone's own passcode.
 
 **There is an extra App Lock on iPhone and on Android.** It is off until you
 turn it on. On iPhone you open the app with Face ID, Touch ID or your passcode,
@@ -74,20 +77,22 @@ journal out of the app switcher, so flicking between open apps does not show
 what you were writing.
 
 Your PIN is never stored. What is stored on the phone is a check value that can
-say whether a PIN is right and can never produce the PIN itself — on iPhone in
-the Keychain, on Android in the Keystore — and it never leaves that phone, never
+say whether a PIN is right and can never produce the PIN itself. On iPhone it is
+in the Keychain. On Android it is in the app's private area, and only works with
+a key the phone's Keystore will not give out. It never leaves that phone, never
 syncs, and is not in any backup. Wrong guesses make you wait longer, and that
 waiting survives force-quitting the app.
 
 **A forgotten PIN never erases anything.** There is no number of wrong attempts
 that deletes a journal. If you forget the PIN, confirming that you are the
-owner of the phone — Face ID, Touch ID or the device passcode — lets you set a
-new one, and your entries are untouched. On iPhone, App Lock will not switch on
-at all unless the phone has a passcode, because without one there would be no
-way back.
+owner of the phone — Face ID, Touch ID, the device passcode or your Android
+screen lock — lets you set a new one, and your entries are untouched. App Lock
+will not switch on unless the phone has a passcode or screen lock, because
+without one there would be no way back. If you remove it later and then forget
+the PIN, adding one again brings the way back.
 
-**There is no App Lock on the website.** A browser has no Keychain and no
-device credential, so a lock there would be a gesture rather than a
+**There is no App Lock on the website.** Anyone who can use your browser can
+reach what it stores, so a lock there would be a gesture rather than a
 protection, and we would rather say so than offer one.
 
 When you open a password-protected file that you made yourself, your password
@@ -110,12 +115,15 @@ We never send your writing anywhere. It can leave your device in these ways:
 1. **Exporting.** You choose to save a copy of your journal, wherever you want
    to put it. It is yours, and we never see it. The app saves one file holding
    plain, readable notes you can open without this app, with a list of what is
-   inside. The app cannot put a password on that file. The website can save
+   inside. Entries in Recently deleted are left out unless you ask for them.
+   The app cannot put a password on that file. The website can save
    either a plain journal file or one protected by a password you choose, and
    the app can open a password-protected file the website made.
-2. **Sharing one entry.** You can send a single entry using your device's own
-   sharing. Your reflections and prayers are **never** included unless you
-   tick them for that one share, every time.
+2. **Sharing.** You can send one entry using your device's own sharing. On the
+   website you can also choose several, and copy, print or download them. Your
+   reflections and prayers, and notes your church handed out, are **never**
+   included unless you tick them for that one share, every time. What you have
+   sent cannot be taken back.
 3. **Your phone's own backup.** If you have iPhone or Android backups switched
    on, your phone may include this app's storage in them, in the same way it
    does for other apps. That is your device's backup and your account with
@@ -141,6 +149,19 @@ directed at children under 13, and we do not knowingly collect personal
 information from them. A parent or guardian should help a child decide what to
 write and share.
 
+## When you delete an entry
+
+It is not gone at once. It waits in **Recently deleted**, on the same device,
+for 30 days, so that a mistake can be put right. You can put it back, or choose
+**Delete forever** to remove it then and there.
+
+After 30 days it is removed for good the next time you open the app or the
+website. Nothing is removed while they are closed, so an entry whose time is up
+is still on the device until then.
+
+Deleting an entry does not reach copies you have already made: a file you
+exported, something you shared, or your phone's own backup.
+
 ## Your rights, and your control
 
 Because we hold none of your writing, there is nothing for us to show you,
@@ -148,8 +169,8 @@ correct, or delete. You hold all of it:
 
 - **See it** — it is on your device, in the app or the website.
 - **Take it** — export it whenever you like, in a form you can read without us.
-- **Delete it** — delete an entry, or delete the app, or clear the website's
-  storage from your browser.
+- **Delete it** — delete an entry and then delete it forever, or delete the
+  app, or clear the website's storage from your browser.
 
 If you have emailed us, you can ask us to delete those messages.
 
