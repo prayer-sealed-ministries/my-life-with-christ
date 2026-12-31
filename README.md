@@ -45,9 +45,9 @@ else's work; the second is yours, and it is the one worth handing down. They are
 never merged, never concatenated in an export, and a reflection is never shared
 along with notes by default.
 
-**Private by default, not private by setting.** Entries are private. Sharing —
-when it exists — is per entry, explicit, and revocable, and prayers and
-reflections require their own affirmative choice each time.
+**Private by default, not private by setting.** Entries are private. Sharing is
+per entry and explicit, and prayers and reflections require their own
+affirmative choice each time. What has been sent cannot be taken back.
 
 **No account, and nothing to lock you out.** There is no sign-up, no profile, no
 server holding your journal. Nothing is held hostage.

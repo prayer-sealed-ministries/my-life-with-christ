@@ -45,9 +45,17 @@ The probe was removed and the clean build reinstalled and confirmed running.
 | No number of wrong guesses erases anything | Nothing in either plugin deletes an entry. `verifyPin` records a failure and the wait is decided by `src/app/lock-policy.ts`; the only destructive method is `disable`, which clears the lock and not the journal |
 | A forgotten PIN has a way back | `authenticateDeviceCredential` grants a single, 60-second right to set a new PIN, and only after the device's own owner check. On iPhone `setPin` refuses to switch App Lock on at all when the phone has no passcode, so the way back always exists |
 | The journal is kept out of the app switcher | `setRecentsPrivacy` — on iPhone an opaque cover added on `willResignActive` (`RecentsPrivacy` in `AppLockPlugin.swift`), on Android `setRecentsScreenshotEnabled(false)` or `FLAG_SECURE` |
+| App Lock needs a passcode or screen lock, on both phones | `setPin` refuses in `AppLockPlugin.swift` and, since 2026-12-31, in `AppLockPlugin.java`; the settings button is disabled too. Walked on an Android 15 emulator: refused with no screen lock, on with one, screen lock removed and added back, PIN reset through the phone's own prompt, entry intact |
+| The Android check value is in private storage, not in the Keystore | `AppLockStore.java` keeps the salt and verifier in the `app_lock` preferences file and only the HMAC key in the Keystore. Corrected 2026-12-31: the policy had said the value itself was in the Keystore |
+| The check value is in no backup | iPhone: `WhenUnlockedThisDeviceOnly`. Android: `app_lock.xml` is excluded in `backup_rules.xml` and in both halves of `data_extraction_rules.xml` |
+| A deleted entry waits 30 days on the device | `RECENTLY_DELETED_DAYS`, `sweptByNow` and `withDeletedAt` in `src/storage/semantics.ts`; the website's `dist/deleted.js` keeps the same rules |
+| It is removed when next opened, never while closed | `sweepRecentlyDeleted`, called a few seconds after the journal opens; `tests/e2e/journal-delete.spec.ts` |
+| Exports leave deleted entries out unless asked | `includeRecentlyDeleted`, off by default; `src/export/recently-deleted-archive.test.ts` looks for a deleted entry's words in every file of an archive |
+| What is sent cannot be taken back | Sharing hands a file or text to the system's share sheet. There is nothing to withdraw; see `docs/ADR-SHARING.md` |
+| The iPhone app is not released | The owner's statement, 2026-12-31. Remove the line when it is |
 | Camera only for scanning | `NSCameraUsageDescription` is the only usage description in `Info.plist` |
 | Recognition happens on the device | Apple Vision `VNRecognizeTextRequest`; ML Kit's bundled Latin model. No cloud recognition anywhere |
-| Reflections and prayers are never shared implicitly | `ShareScope` defaults both to `false`; `tests/e2e/share-entry.spec.ts` — "notes and reflection go, the prayer stays behind" |
+| Reflections, prayers and provided notes are never shared implicitly | `ShareScope` defaults all three to `false`, and the website's `tests/share.test.mjs` runs that file beside its own; `tests/e2e/share-entry.spec.ts` — "notes and reflection go, the prayer stays behind" |
 | Export is readable without the app | `src/export/archive.ts` — `notes/*.md`, `README.txt`, `MANIFEST.txt`, `data/schema.json` |
 | Password-protected files | `src/export/protected-transfer.ts` — PBKDF2-SHA256, 600,000 iterations, AES-256-GCM, through the platform's own cryptography; decrypt only |
 | General audience, not directed at under-13s | The owner's decision, 2026-12-30. `docs/PRIVACY-POLICY.md` already said "intended for a general audience"; the app's own screens make no age claim; the web companion makes none |

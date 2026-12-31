@@ -127,9 +127,10 @@ shared implicitly along with notes.
 
 ### 5. Private by default
 
-Entries are private. Sharing is per-entry, explicit, and revocable. Reflections
-and prayers require their own affirmative choice, per share — `ShareScope`
-defaults them to `false`, and that default does not change.
+Entries are private. Sharing is per-entry and explicit, and cannot be taken
+back: what has been sent is out of our hands, so nothing may suggest otherwise.
+Reflections and prayers require their own affirmative choice, per share —
+`ShareScope` defaults them to `false`, and that default does not change.
 
 ### 6. No network calls in v1
 
