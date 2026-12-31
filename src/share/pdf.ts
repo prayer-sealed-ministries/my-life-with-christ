@@ -28,6 +28,7 @@
  */
 
 import type { SharedEntryDocument } from './entry-document';
+import { pdfText } from './pdf-letters';
 
 /** US Letter in points, which is jsPDF's natural unit. */
 const PAGE = { width: 612, height: 792 };
@@ -73,7 +74,7 @@ export async function renderSharedEntryPdf(document: SharedEntryDocument): Promi
     pdf.setFontSize(options.size);
     // Wrapping is jsPDF's, against the real font metrics, so a long line breaks
     // where it would actually run out of page rather than at a guessed column.
-    for (const line of pdf.splitTextToSize(text, CONTENT_WIDTH) as string[]) {
+    for (const line of pdf.splitTextToSize(pdfText(text), CONTENT_WIDTH) as string[]) {
       advance(options.leading);
       pdf.text(line, MARGIN, y);
     }

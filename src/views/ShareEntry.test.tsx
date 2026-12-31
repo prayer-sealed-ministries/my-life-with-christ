@@ -226,4 +226,21 @@ describe('the PDF route', () => {
     // The filename carries the title, never the identifier.
     expect(sent.file?.filename).not.toContain('IDMARKER');
   }, 30_000);
+
+  it('is not offered for letters it would replace with others, and says what to do', () => {
+    const share = shareMock();
+    show(entry({ notes: 'The word is λόγος', reflection: 'plain' }), share);
+    const pdf = screen.getByRole('button', { name: /Share as PDF/ });
+    expect(pdf).toBeDisabled();
+    expect(pdf).toHaveAccessibleDescription(/cannot be shown in the PDF.*Share it as text/);
+    fireEvent.click(pdf);
+    expect(share).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Share as text/ })).toBeEnabled();
+
+    // It is about what is ticked, not about the entry.
+    fireEvent.click(screen.getByRole('checkbox', { name: /My notes/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /My reflection/ }));
+    expect(pdf).toBeEnabled();
+    expect(pdf).not.toHaveAccessibleDescription();
+  });
 });

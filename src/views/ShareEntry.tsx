@@ -32,6 +32,7 @@ import {
   sharedEntryFilename,
   type ShareScope,
 } from '../share/entry-document';
+import { pdfCanShow } from '../share/pdf-letters';
 import type { Entry } from '../types';
 
 /** The switches, in the order they appear, with the wording a reader sees. */
@@ -77,6 +78,8 @@ export function ShareEntry({ entry, onClose }: { entry: Entry; onClose: () => vo
   };
 
   const nothingSelected = document.sections.length === 0;
+  // Asked of what is ticked, so leaving out the one Greek word offers it again.
+  const pdfFaithful = useMemo(() => pdfCanShow(document), [document]);
 
   async function shareText() {
     await run(() => sharer.share({ title: document.title, text: preview }));
@@ -172,8 +175,20 @@ export function ShareEntry({ entry, onClose }: { entry: Entry; onClose: () => vo
         </p>
       ) : null}
 
+      {pdfFaithful ? null : (
+        <p id="share-pdf-letters" className="measure mt-3 text-sm text-ink-soft">
+          Some of these letters or symbols cannot be shown in the PDF. That can be Greek, Hebrew
+          or an emoji. Share it as text and it arrives as you see it above.
+        </p>
+      )}
+
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="primary" disabled={busy || nothingSelected} onClick={() => void sharePdf()}>
+        <Button
+          variant="primary"
+          disabled={busy || nothingSelected || !pdfFaithful}
+          aria-describedby={pdfFaithful ? undefined : 'share-pdf-letters'}
+          onClick={() => void sharePdf()}
+        >
           {busy ? 'Preparing…' : 'Share as PDF'}
         </Button>
         <Button disabled={busy || nothingSelected} onClick={() => void shareText()}>
