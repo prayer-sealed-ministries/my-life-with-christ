@@ -111,6 +111,18 @@ test('a reload ends the offer, exactly as it says it will', async ({ page }) => 
   sweep really runs, on its own, against a real database.
 */
 test('a deleted entry waits through a restart, and comes back whole', async ({ page }) => {
+  // The search's own count is what says it has answered. Its "nothing matches"
+  // wording is not: it appears only when no other entry, passage or topic
+  // matches either, which differs between the two builds.
+  const searchFor = async () => {
+    await page.goto(`/#/search?q=${encodeURIComponent('fictional entry to delete')}`);
+    await page.getByRole('heading', { level: 1, name: 'Search' }).waitFor();
+    await expect(page.getByText(/^\d+ results?: /)).toBeAttached();
+  };
+  // Found while it is live, or its absence below would prove nothing.
+  await searchFor();
+  await expect(page.getByText(ENTRY.title).first()).toBeVisible();
+
   await page.goto(`/#/entry/${ENTRY.id}`);
   await page.getByRole('button', { name: 'Delete this entry' }).click();
   await page.getByRole('button', { name: 'Yes, delete it' }).click();
@@ -122,10 +134,7 @@ test('a deleted entry waits through a restart, and comes back whole', async ({ p
   await expect(page.getByText('This entry was deleted.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveCount(0);
   // Nor does search find it.
-  await page.goto(`/#/search?q=${encodeURIComponent('fictional entry to delete')}`);
-  await page.getByRole('heading', { level: 1, name: 'Search' }).waitFor();
-  // Wait for an answer before believing an absence.
-  await expect(page.getByText(/No |Nothing/).first()).toBeVisible();
+  await searchFor();
   await expect(page.getByText(ENTRY.title)).toHaveCount(0);
 
   await openJournal(page);
