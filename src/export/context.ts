@@ -10,6 +10,7 @@
 import type { Entry, EntryDraft, EntryKind, ExportFilter, OutlineBook, OutlineEntry, ScriptureRef, Topic, DataProfile} from '../types';
 import type { PassageVerse } from '../lib/bible';
 import type { JournalEnvelopeMetadata } from '../storage/envelope-metadata';
+import { followUps, storyLink } from '../lib/story';
 
 export interface ExportContext {
   /** Already filtered and sorted oldest-first. */
@@ -151,4 +152,33 @@ export function yamlString(value: string): string {
 export function csvCell(value: string | number | boolean | undefined): string {
   const text = value === undefined ? '' : String(value);
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export interface StoryIn {
+  /** The entry this one continues, when it is in this copy. */
+  earlier?: Entry;
+  /** It continues one, and that one is not in this copy. */
+  missing: boolean;
+  /** What continues this one, oldest first. */
+  later: Entry[];
+}
+
+const stories = new WeakMap<Entry[], { byId: Map<string, Entry>; later: Map<string, Entry[]> }>();
+
+/**
+ * What an entry continues, and what continues it, within this copy.
+ *
+ * Read from the live entries only. A follow-up that was deleted is not
+ * mentioned, and an earlier entry that was deleted is "not in this copy",
+ * without its title: the archive never shows deleted writing as live.
+ */
+export function storyIn(ctx: ExportContext, entry: Entry): StoryIn {
+  let known = stories.get(ctx.entries);
+  if (!known) {
+    known = { byId: new Map(ctx.entries.map((item) => [item.id, item])), later: followUps(ctx.entries) };
+    stories.set(ctx.entries, known);
+  }
+  const link = storyLink(entry);
+  const earlier = link === undefined ? undefined : known.byId.get(link);
+  return { earlier, missing: link !== undefined && !earlier, later: known.later.get(entry.id) ?? [] };
 }

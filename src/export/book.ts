@@ -22,7 +22,7 @@ import { buildIndex, formatSpan, referenceSpan } from '../lib/verse-index';
 // loader for the whole KJV, and this generator must stay pure and synchronous.
 // Verse counts are unaffected by the data profile — they ship under both.
 import versificationData from '../data/kjv/versification.json';
-import { KIND_LABELS, refKey, type ExportContext } from './context';
+import { KIND_LABELS, refKey, storyIn, type ExportContext } from './context';
 
 const versification = versificationData as Record<string, number[]>;
 
@@ -547,7 +547,9 @@ function renderLinks(links: EntryLink[]): string {
  * because the distinction between what was said and what it meant is the point
  * of the entry and must survive being read by someone with no context.
  */
-function renderEntry(ctx: ExportContext, entry: Entry, id: string, alsoAt?: string): string {
+function renderEntry(
+  ctx: ExportContext, entry: Entry, id: string, bodyIds: ReadonlyMap<string, string>, alsoAt?: string,
+): string {
   const parts: string[] = [];
 
   parts.push(`<article class="entry" id="${escapeHtml(id)}">`);
@@ -564,6 +566,20 @@ function renderEntry(ctx: ExportContext, entry: Entry, id: string, alsoAt?: stri
     parts.push(
       `<p class="cross-ref">This entry appears again below, in its place in time: <a href="#${escapeHtml(alsoAt)}">${escapeHtml(when || 'further on')}</a>.</p>`,
     );
+  }
+
+  // Where the story came from and where it went, so a reader can follow it.
+  const story = storyIn(ctx, entry);
+  const named = (other: Entry): string => {
+    const when = longDate(other.date).trim();
+    return `<a href="#${escapeHtml(bodyIds.get(other.id) ?? other.id)}">${escapeHtml(entryTitle(other))}</a>${when ? `, ${escapeHtml(when)}` : ''}`;
+  };
+  if (story.earlier) parts.push(`<p class="cross-ref">Continues ${named(story.earlier)}.</p>`);
+  if (story.missing) {
+    parts.push('<p class="cross-ref">Continues an earlier entry that is not in this copy.</p>');
+  }
+  if (story.later.length > 0) {
+    parts.push(`<p class="cross-ref">Continued in ${story.later.map(named).join('; ')}.</p>`);
   }
 
   // Somebody else's material, before the writer's own and never under their
@@ -1089,7 +1105,7 @@ export function renderBook(ctx: ExportContext): string {
       '<p class="legacy-intro">These entries were marked, as they were written, as meant for whoever came later. They appear again below in their place in time; they are gathered here first because they were not meant to be come upon by accident.</p>',
     );
     legacy.forEach((entry, index) => {
-      parts.push(renderEntry(ctx, entry, entryAnchorId(ctx, entry, index, 'legacy'), bodyIds.get(entry.id)));
+      parts.push(renderEntry(ctx, entry, entryAnchorId(ctx, entry, index, 'legacy'), bodyIds, bodyIds.get(entry.id)));
     });
     parts.push('</section>');
   }
@@ -1102,7 +1118,7 @@ export function renderBook(ctx: ExportContext): string {
     parts.push('<p class="absent">There are no entries in this copy of the journal.</p>');
   }
   for (const entry of ctx.entries) {
-    parts.push(renderEntry(ctx, entry, bodyIds.get(entry.id) ?? entry.id));
+    parts.push(renderEntry(ctx, entry, bodyIds.get(entry.id) ?? entry.id, bodyIds));
   }
   parts.push('</section>');
 

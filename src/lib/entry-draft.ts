@@ -17,7 +17,7 @@ const DRAFT_RECORD_FIELDS = new Set(['id', 'entryId', 'form', 'createdAt', 'upda
 const FORM_FIELDS: Record<keyof DraftForm, true> = {
   kind: true, title: true, date: true, place: true, speaker: true, sermonSeries: true,
   notes: true, reflection: true, prayer: true, tagsText: true, links: true, anchors: true,
-  forDescendants: true, scriptureRefs: true, sourceMaterial: true,
+  forDescendants: true, scriptureRefs: true, sourceMaterial: true, continues: true,
 };
 const DRAFT_FORM_FIELDS = new Set(Object.keys(FORM_FIELDS));
 const DRAFT_LINK_FIELDS = new Set(['url', 'label', 'capturedTitle', 'capturedAt']);

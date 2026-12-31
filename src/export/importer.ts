@@ -30,6 +30,7 @@ import type { StorageProvider } from '../storage/StorageProvider';
 import { RECENTLY_DELETED_DAYS, isDeleted, stableJson, withDeletedAt } from '../storage/semantics';
 import { importEnvelopeMetadata, mergeEnvelopeMetadata, type JournalEnvelopeMetadata } from '../storage/envelope-metadata';
 import { JournalChangedError } from '../storage/journal';
+import { continuesTheSame, storyLink, withStoryLink, withoutLoops, withoutStory } from '../lib/story';
 import { migrateExport, type MigrationContext, type MigrationResult } from './migrate';
 import { sha256 } from './zip';
 import { readZipLimited } from '../import/zip-limits';
@@ -235,22 +236,36 @@ export function previewImport(
   let updated = 0;
   let unchanged = 0;
   const conflicts: ImportPreview['conflicts'] = [];
+  const toWrite: Entry[] = [];
+  const newIds = new Map<string, string>();
 
   for (const entry of arriving) {
     const current = mine.get(entry.id);
     if (!current) {
       newEntries += 1;
+      toWrite.push(entry);
       continue;
     }
     const apart = mode === 'merge' ? deletedApart(current, entry) : null;
     if (apart === 'comes-back') {
       newEntries += 1;
+      toWrite.push(withDeletedAt(current, null));
       continue;
     }
-    if (apart || sameEntryContent(current, entry) || (mode === 'merge' && existingConflictCopy(entry, existing))) {
+    if (apart || sameEntryContent(current, entry)) {
       unchanged += 1;
       continue;
     }
+    const preserved = mode === 'merge' ? existingConflictCopy(entry, existing) : undefined;
+    if (preserved) {
+      newIds.set(entry.id, preserved.id);
+      unchanged += 1;
+      continue;
+    }
+    // Which new id is decided when it is written. Here it only has to be one
+    // that nothing in the journal has.
+    newIds.set(entry.id, `${entry.id}~conflict-`);
+    toWrite.push({ ...entry, id: `${entry.id}~conflict-` });
     if (entry.updatedAt > current.updatedAt) updated += 1;
 
     conflicts.push({
@@ -271,6 +286,12 @@ export function previewImport(
   }
   if (incoming.filter) {
     warnings.push('This archive was a partial export — it does not contain the whole journal.');
+  }
+  const looped = mode === 'merge' ? joinStories(toWrite, existing, newIds).refused.length : 0;
+  if (looped > 0) {
+    warnings.push(
+      `${looped} ${looped === 1 ? 'entry continues' : 'entries continue'} a story that leads back to itself once joined to this journal. ${looped === 1 ? 'That link is' : 'Those links are'} left off. The writing is kept.`,
+    );
   }
   if (incoming.recentlyDeleted.length > 0) {
     // Said before anything is written, because it is the one thing about this
@@ -368,7 +389,9 @@ export async function applyImport(
       continue;
     }
     const apart = deletedApart(current, entry);
-    if (apart === 'comes-back') toWrite.push(entry);
+    // The one already here, put back. Every word is the same; its link may
+    // have followed an earlier entry to a new id since the file was made.
+    if (apart === 'comes-back') toWrite.push(withDeletedAt(current, null));
     if (apart || sameEntryContent(current, entry)) continue;
 
     const preserved = existingConflictCopy(entry, existing);
@@ -390,9 +413,7 @@ export async function applyImport(
   const incomingDraftIds = new Set(incoming.drafts.map((draft) => draft.id));
   let draftConflictsPreserved = 0;
   for (const original of incoming.drafts) {
-    const draft = remappedEntryIds.has(original.entryId ?? '')
-      ? { ...original, entryId: remappedEntryIds.get(original.entryId!) }
-      : original;
+    const draft = followNewIds(original, remappedEntryIds);
     const current = knownDrafts.find((item) => item.id === draft.id);
     if (!current) {
       mergedDrafts.push(draft);
@@ -411,7 +432,10 @@ export async function applyImport(
   // An entry that comes back replaces its deleted self rather than joining it.
   const written = new Set(toWrite.map((entry) => entry.id));
   await storage.replaceJournal(
-    [...existing.filter((entry) => !written.has(entry.id)), ...toWrite], [...existingDrafts, ...mergedDrafts], before.token,
+    [
+      ...existing.filter((entry) => !written.has(entry.id)),
+      ...joinStories(toWrite, existing, remappedEntryIds).entries,
+    ], [...existingDrafts, ...mergedDrafts], before.token,
     mergeEnvelopeMetadata(before.envelopeMetadata ?? [], incoming.envelopeMetadata ?? []),
   );
   return {
@@ -429,8 +453,45 @@ export async function applyImport(
 
 
 function sameEntryContent(a: Entry, b: Entry): boolean {
-  // Keep main's exact-record rule: timestamps are preserved data too.
-  return stableJson(a) === stableJson(b);
+  // Keep main's exact-record rule: timestamps are preserved data too. The one
+  // field compared by meaning is the link to an earlier entry, because an
+  // import is allowed to change the id it holds.
+  return stableJson(a) === stableJson(b) ||
+    (continuesTheSame(a, b) && stableJson(withoutStory(a)) === stableJson(withoutStory(b)));
+}
+
+/**
+ * The entries about to be written, with their stories joined to this journal.
+ *
+ * An earlier entry that had to be given a new id takes its follow-ups with it:
+ * the file said this one continues THAT version, and that version now has a
+ * different name. Then any link that would close a circle with what is already
+ * here is left off. That can only happen when the journal holds an entry whose
+ * earlier half was missing until now.
+ */
+function joinStories(
+  toWrite: Entry[], existing: Entry[], newIds: ReadonlyMap<string, string>,
+): { entries: Entry[]; refused: Entry[] } {
+  const written = new Set(toWrite.map((entry) => entry.id));
+  const followed = toWrite.map((entry) => {
+    const moved = newIds.get(storyLink(entry) ?? '');
+    // One that comes back is the journal's own copy, not the file's.
+    return moved === undefined || existing.some((item) => item.id === entry.id)
+      ? entry : withStoryLink(entry, moved);
+  });
+  return withoutLoops(followed, existing.filter((entry) => !written.has(entry.id)));
+}
+
+/** A draft whose entry, or whose earlier entry, was given a new id. */
+function followNewIds(draft: EntryDraft, newIds: ReadonlyMap<string, string>): EntryDraft {
+  const entryId = newIds.get(draft.entryId ?? '');
+  const continues = newIds.get(draft.form.continues ?? '');
+  if (entryId === undefined && continues === undefined) return draft;
+  return {
+    ...draft,
+    ...(entryId === undefined ? {} : { entryId }),
+    ...(continues === undefined ? {} : { form: { ...draft.form, continues } }),
+  };
 }
 
 /** A previously kept conflict is a duplicate too, not another new conflict. */

@@ -25,9 +25,10 @@ import { describeProvenance } from '../lib/provided-notes';
 import type { Entry, EntryAnchor, EntryLink, ScriptureRef } from '../types';
 import type { PassageVerse } from '../lib/bible';
 import { formatRef } from '../lib/passages';
+import { storyLink } from '../lib/story';
 import { buildIndex, referenceSpan } from '../lib/verse-index';
 import versificationData from '../data/kjv/versification.json';
-import { KIND_LABELS, refKey, yamlString, type ExportContext } from './context';
+import { KIND_LABELS, refKey, storyIn, yamlString, type ExportContext } from './context';
 
 /**
  * Verse counts per chapter, imported directly rather than carried on the
@@ -339,6 +340,7 @@ function frontMatter(entry: Entry, ctx: ExportContext): string {
   // Booleans are written bare so they parse as booleans, not as the strings
   // "true" and "false" that yamlString would quote them into.
   lines.push(`forDescendants: ${entry.forDescendants ? 'true' : 'false'}`);
+  optional('continues', storyLink(entry));
   required('visibility', entry.visibility);
   required('createdAt', entry.createdAt);
   required('updatedAt', entry.updatedAt);
@@ -401,6 +403,17 @@ function headerBlock(entry: Entry, ctx: ExportContext): string {
   // while the anchors themselves stay exactly as written in the front matter.
   const about = [...new Set(entry.anchors.map((anchor) => anchorLabel(anchor, ctx)))];
   if (about.length > 0) blocks.push(`About: ${about.join(' · ')}`);
+
+  // Beside each other in one folder, so the file name alone is the link.
+  const { earlier, missing, later } = storyIn(ctx, entry);
+  const named = (other: Entry): string => {
+    const label = `${oneLine(other.title) || 'Untitled'}, ${formatEventDate(other.date)}`;
+    const file = ctx.noteFilenames.get(other.id)?.replace(/^notes\//, '');
+    return file ? `[${label.replace(/[[\]\\]/g, '\\$&')}](${encodeURI(file)})` : label;
+  };
+  if (earlier) blocks.push(`Continues: ${named(earlier)}`);
+  if (missing) blocks.push('Continues an earlier entry that is not in this copy.');
+  if (later.length > 0) blocks.push(`Continued in: ${later.map(named).join(' · ')}`);
 
   return blocks.join('\n\n');
 }

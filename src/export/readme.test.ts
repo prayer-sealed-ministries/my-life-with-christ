@@ -551,6 +551,7 @@ const FULL_ENTRY: Entry = {
   // field the Entry type has and the schema does not, and a schema that cannot
   // describe a deleted entry cannot describe the archive that carries one.
   deletedAt: '2026-12-20T09:30:00.000Z',
+  continues: 'entry-earlier',
   id: 'e1',
   kind: 'reflection',
   title: 'Title',
@@ -673,6 +674,8 @@ describe('renderSchema', () => {
       'sourceMaterial',
       // Absent means live, which is what nearly every entry ever written says.
       'deletedAt',
+      // And most entries continue nothing.
+      'continues',
       '_unmigrated',
     ];
     expect([...(entry.required as string[])].sort()).toEqual(

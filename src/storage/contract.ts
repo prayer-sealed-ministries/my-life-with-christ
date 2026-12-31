@@ -1424,6 +1424,42 @@ export const CONTRACT_CASES: ContractCase[] = [
   },
 
   {
+    group: 'continuing a story',
+    name: 'keeps the link through a save that does not mention it, and through a reopen',
+    run: async (env) => {
+      const store = env.newStoreId();
+      const storage = env.create(store);
+      await storage.open();
+      const first = await storage.createEntry({ title: 'First' });
+      const next = await storage.createEntry({ title: 'Next', continues: first.id });
+      await storage.updateEntry(next.id, { notes: 'edited' });
+      await storage.updateEntry(next.id, { notes: 'edited again', continues: first.id });
+      const again = env.create(store);
+      await again.open();
+      assert.is((await again.getEntry(next.id))?.continues, first.id, 'the link was lost');
+      assert.undefined((await again.getEntry(first.id))?.continues, 'the earlier entry was changed');
+    },
+  },
+  {
+    group: 'continuing a story',
+    name: 'can take a link off, and never point a saved entry at another',
+    run: async (env) => {
+      const storage = await env.fresh();
+      await storage.putEntries([
+        entry({ id: 'a' }), entry({ id: 'b', continues: 'a' }), entry({ id: 'c' }),
+        // As a version from before the link existed leaves it.
+        entry({ id: 'd', _unmigrated: { continues: 'a', other: 1 } }),
+      ]);
+      const repointed = await storage.updateEntry('b', { continues: 'c' });
+      assert.undefined(repointed.continues, 'a saved entry was pointed at another');
+      const linked = await storage.updateEntry('a', { continues: 'b' });
+      assert.undefined(linked.continues, 'a loop was written');
+      const off = await storage.updateEntry('d', { continues: undefined });
+      assert.equal(off._unmigrated, { other: 1 }, 'the older form of the link survived being removed');
+      assert.is(Object.hasOwn((await storage.getEntry('d'))!, 'continues'), false, 'an empty link was stored');
+    },
+  },
+  {
     group: 'draft preservation concurrency',
     name: 'refuses a stale editor patch for any field it would replace, including nested opaque values',
     run: async (env) => {

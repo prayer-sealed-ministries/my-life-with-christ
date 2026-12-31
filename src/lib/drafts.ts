@@ -124,7 +124,7 @@ export function hasRecoverableChanges(form: DraftForm, canonical: DraftForm | nu
 }
 
 /** Same in every field, compared as the editor holds them. */
-type FieldEquality = { [K in keyof DraftForm]: (a: DraftForm[K], b: DraftForm[K]) => boolean };
+type FieldEquality = { [K in keyof DraftForm]-?: (a: DraftForm[K], b: DraftForm[K]) => boolean };
 
 const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index]);
@@ -209,6 +209,7 @@ const SAME_FIELD: FieldEquality = {
   links: sameLinks,
   anchors: sameAnchors,
   sourceMaterial: sameSourceMaterial,
+  continues: (a, b) => (a ?? '') === (b ?? ''),
 };
 
 const FORM_FIELDS = Object.keys(SAME_FIELD) as (keyof DraftForm)[];

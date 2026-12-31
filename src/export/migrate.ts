@@ -24,6 +24,7 @@ import type {
 } from '../types';
 
 import { ENTRY_KINDS, resolveEntryKind } from '../lib/entry-kinds';
+import { storyLink, withStoryLink, withoutLoops } from '../lib/story';
 
 export const CURRENT_VERSION = 1;
 
@@ -31,7 +32,7 @@ const KNOWN_FIELDS = new Set([
   'id', 'kind', 'title', 'date', 'place', 'speaker', 'sermonSeries', 'anchors',
   'scriptureRefs', 'notes', 'reflection', 'prayer', 'links', 'tags',
   'forDescendants', 'visibility', 'createdAt', 'updatedAt', 'source', 'sourceMaterial',
-  'deletedAt', '_unmigrated',
+  'deletedAt', 'continues', '_unmigrated',
 ]);
 
 const SOURCE_FIELDS = new Set(['format', 'importedAt', 'filename', 'itemIndex', 'parserVersion', 'page']);
@@ -437,6 +438,7 @@ export function migrateEntry(raw: unknown, context: MigrationContext, warnings: 
    * instead, where it keeps meaning what it says.
    */
   preserveMalformed('deletedAt', typeof value.deletedAt === 'string', 'text');
+  preserveMalformed('continues', typeof value.continues === 'string', 'text');
   preserveMalformed(
     'visibility',
     value.visibility === 'private' || value.visibility === 'shared',
@@ -504,9 +506,14 @@ export function migrateEntry(raw: unknown, context: MigrationContext, warnings: 
     warnings.push(`Entry ${id}: provided sermon notes were malformed and are preserved in _unmigrated.`);
   }
 
+  if (typeof value.continues === 'string' && value.continues !== '') entry.continues = value.continues;
+
   if (Object.keys(unmigrated).length > 0) entry._unmigrated = unmigrated;
 
-  return entry;
+  // A version from before the link existed kept it in `_unmigrated`. Reading
+  // such a file puts it back where it is used.
+  const earlier = value.continues === undefined ? storyLink(entry) : undefined;
+  return earlier === undefined ? entry : withStoryLink(entry, earlier);
 }
 
 const DRAFT_FORM_FIELDS = new Set([
@@ -525,6 +532,7 @@ const DRAFT_FORM_FIELDS = new Set([
   'forDescendants',
   'scriptureRefs',
   'sourceMaterial',
+  'continues',
 ]);
 
 const DRAFT_FIELDS = new Set([
@@ -623,7 +631,10 @@ function readDraftForm(raw: unknown, id: string): { form: DraftForm; unknown: Re
 
   const unknown: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (DRAFT_FORM_FIELDS.has(key)) continue;
+    // A link that is not text is nobody's link. It stays where it was found and
+    // is mirrored like any other value this version cannot use; refusing the
+    // whole journal over it would cost somebody their writing.
+    if (DRAFT_FORM_FIELDS.has(key) && !(key === 'continues' && typeof item !== 'string')) continue;
     Object.defineProperty(unknown, key, {
       value: item,
       writable: true,
@@ -677,6 +688,16 @@ function readDrafts(raw: unknown, warnings: string[]): EntryDraft[] {
       throw new Error(`Draft ${id} has invalid preserved data, so nothing was restored.`);
     }
     const unmigrated = { ...carried };
+    // A version from before stories wrote the link twice: in the form, and in
+    // the slot for fields it did not know. It is known now, and the second
+    // copy would make this draft look different from the one it is.
+    const mirror = unmigrated.form;
+    if (typeof form.continues === 'string' && mirror && typeof mirror === 'object' && !Array.isArray(mirror) &&
+        (mirror as Record<string, unknown>).continues === form.continues) {
+      const { continues: _known, ...others } = mirror as Record<string, unknown>;
+      if (Object.keys(others).length > 0) unmigrated.form = others;
+      else delete unmigrated.form;
+    }
     const retainedExtensions = preserveRecordExtensions(
       value, DRAFT_FIELDS, unmigrated, `Draft ${id}`, warnings,
     );
@@ -813,9 +834,18 @@ export function migrateExport(raw: unknown, context: MigrationContext = {}): Mig
     }
   }
 
+  // Across both lists at once: a circle can pass through a deleted entry, and
+  // that entry may be put back.
+  const story = withoutLoops([...entries, ...recentlyDeleted]);
+  for (const entry of story.refused) {
+    warnings.push(
+      `Entry ${entry.id}: its "continues" link would have led back to itself, so the link was left off. The entry is complete.`,
+    );
+  }
+
   return {
-    entries,
-    recentlyDeleted,
+    entries: story.entries.slice(0, entries.length),
+    recentlyDeleted: story.entries.slice(entries.length),
     drafts,
     warnings,
     migratedFrom: version !== undefined && version !== CURRENT_VERSION ? version : undefined,
