@@ -1733,8 +1733,15 @@ export default function EntryEditor({
       if (!targetId && preservation) patch._unmigrated = promotedDraftMetadata(undefined, sourceDraft);
 
       // A save that would CREATE an entry whose words already exist says so
-      // once and keeps the draft. Narrowed by kind and by the text index so a
-      // long journal is not read in full on every save.
+      // once and keeps the draft.
+      //
+      // The query narrows what comes BACK, not what is read: both providers
+      // read every entry and filter with the shared predicate in
+      // `storage/semantics.ts`. So this costs one scan of the journal per
+      // save of a NEW entry — the same scan My Journal already does every
+      // time it is opened — and nothing at all when editing an existing one.
+      // Said plainly because an earlier version of this comment claimed an
+      // index that neither provider has.
       if (!targetId && !twinWarned.current) {
         const probe = (patch.title ?? '').trim()
           || [patch.notes, patch.reflection, patch.prayer].map((v) => (v ?? '').trim()).find(Boolean)?.slice(0, 40)
