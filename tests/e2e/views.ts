@@ -124,6 +124,10 @@ export async function resolveViews(page: Page): Promise<ViewTarget[]> {
     // the contrast pass, not at 320px.
     { key: 'entry-new-prayer', hash: '#/entry/new?kind=prayer' },
     { key: 'data', hash: '#/data' },
+    { key: 'check-backup', hash: '#/check-backup' },
+    // `seedWithProvidedNotes` puts one entry here, so this measures a row with
+    // its days-left tag and both buttons rather than an empty state.
+    { key: 'recently-deleted', hash: '#/recently-deleted' },
     // Settings carries a preference that changes when the reminder speaks, so
     // it belongs in the sweep rather than relying on its own spec alone.
     { key: 'settings', hash: '#/settings' },

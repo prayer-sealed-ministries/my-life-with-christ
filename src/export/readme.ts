@@ -199,6 +199,9 @@ export function renderReadme(ctx: ExportContext): string {
     ),
   );
 
+  const deletedNote = recentlyDeletedNote(ctx);
+  if (deletedNote) blocks.push(deletedNote);
+
   blocks.push(section('WHAT IS IN HERE', inventory(ctx)));
 
   blocks.push(
@@ -372,6 +375,55 @@ function describeContents(ctx: ExportContext, dates: string[], count: number): s
   return `It holds ${plural(count, 'entry', 'entries')}${span}: ${joinList(kinds)}.`;
 }
 
+/**
+ * What became of anything in Recently Deleted. Null when there was nothing.
+ *
+ * Both halves are said out loud, because both are things a reader in 2060
+ * could otherwise get wrong. If deleted entries were left out, the count is
+ * given so nobody concludes from a tally that writing went missing silently.
+ * If they were carried, it says where they are and that they are NOT part of
+ * the journal — otherwise somebody reading data/journey.json with a text
+ * editor would find entries that appear nowhere in the book and assume the
+ * book was the thing at fault.
+ */
+function recentlyDeletedNote(ctx: ExportContext): string | null {
+  const carried = ctx.recentlyDeleted.length;
+  const omitted = ctx.recentlyDeletedOmitted;
+  if (carried === 0 && omitted === 0) return null;
+
+  if (carried === 0) {
+    return section(
+      'DELETED ENTRIES ARE NOT IN HERE',
+      para(
+        `When this copy was made, ${plural(omitted, 'entry', 'entries')} ` +
+          `${omitted === 1 ? 'was' : 'were'} waiting in Recently Deleted — ` +
+          'deleted by the writer, kept for thirty days in case they changed ' +
+          'their mind, and left out of this archive on purpose, together with ' +
+          'any unsaved changes to them. Nothing here is missing by accident. The count is given so that a tally taken ' +
+          'from this archive and a tally taken from the app can differ without ' +
+          'anyone having to wonder why.',
+      ),
+    );
+  }
+
+  return section(
+    'DELETED ENTRIES ARE IN HERE, KEPT APART',
+    para(
+      `This copy was asked to carry ${plural(carried, 'entry', 'entries')} ` +
+        'from Recently Deleted: writing the author had deleted and not yet ' +
+        'finished parting with. They are in data/journey.json under ' +
+        '"recentlyDeleted", in a list of their own, and each one carries the ' +
+        'date it was deleted.',
+    ),
+    para(
+      'They are deliberately nowhere else. Not in the book, not in the notes ' +
+        'folder, not in the indexes, not in entries.csv. They were deleted, ' +
+        'and an archive that quietly folded them back in among the rest would ' +
+        'be overruling the person who wrote them.',
+    ),
+  );
+}
+
 /** The folder listing, with a real note filename from this archive as example. */
 function inventory(ctx: ExportContext): string {
   const sample = sampleNoteName(ctx);
@@ -422,7 +474,13 @@ function inventory(ctx: ExportContext): string {
       width,
     ),
     labelled('data/', 'The same journal in forms a machine can read:', width),
-    labelled('  journey.json', 'The complete copy. Everything else was made from this.', width),
+    labelled(
+      '  journey.json',
+      ctx.recentlyDeleted.length > 0
+        ? 'The complete copy. Everything else was made from this — except the "recentlyDeleted" list in it, which is deleted writing and belongs in nothing else.'
+        : 'The complete copy. Everything else was made from this.',
+      width,
+    ),
     labelled('  schema.json', 'What every field in journey.json means.', width),
     labelled('  entries.csv', 'One row per entry, for a spreadsheet.', width),
   );
@@ -743,6 +801,19 @@ export function renderSchema(): string {
           'writer had decided on them. They are here so that an export made ' +
           'mid-sentence does not lose the sentence.',
       },
+      recentlyDeleted: {
+        type: 'array',
+        items: { $ref: '#/$defs/entry' },
+        description:
+          'Entries the writer had DELETED, kept for thirty days in case they ' +
+          'changed their mind, and carried in this copy because whoever made ' +
+          'it asked for them. Absent when none were carried, which is the ' +
+          'usual case: the export leaves them out by default and README.txt ' +
+          'says how many it left out. Each one carries deletedAt. They are ' +
+          'not in the book, the notes folder, the indexes or entries.csv, and ' +
+          'they must not be presented as part of the journal — a program ' +
+          'reading this file should keep them visibly apart, as the app does.',
+      },
       _unmigrated: {
         description:
           'Opaque original journal metadata. A companionSourceEnvelopes array ' +
@@ -930,6 +1001,19 @@ export function renderSchema(): string {
             description:
               'When the entry was last changed. ISO 8601. When two copies of a ' +
               'journal are merged, the later updatedAt wins.',
+          },
+          deletedAt: {
+            type: 'string',
+            format: 'date-time',
+            description:
+              'When the writer deleted this entry. ISO 8601. Absent means the ' +
+              'entry is a live part of the journal, which is what almost every ' +
+              'entry says. Present means it was deleted and was being kept for ' +
+              'thirty days in case they changed their mind; the app shows such ' +
+              'an entry only under "Recently deleted" and nowhere else. If you ' +
+              'are writing a program that reads this journal, treat the ' +
+              'presence of this field as the deciding fact, not the list the ' +
+              'entry appeared in.',
           },
           // An entry produced by importing one of the writer's own documents
           // records which file it came out of.

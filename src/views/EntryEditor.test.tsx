@@ -1099,11 +1099,11 @@ describe('EntryEditor — delete', () => {
     });
     const slow = new Proxy(storage, {
       get(target, prop, receiver) {
-        if (prop === 'deleteEntry') {
-          return async (id: string) => {
+        if (prop === 'setDeletedAt') {
+          return async (ids: string[], deletedAt: string | null) => {
             signalStarted();
             await held;
-            return target.deleteEntry(id);
+            return target.setDeletedAt(ids, deletedAt);
           };
         }
         const value = Reflect.get(target, prop, receiver);

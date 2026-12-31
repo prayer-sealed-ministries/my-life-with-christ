@@ -34,6 +34,7 @@ export interface BackupConcern {
     | 'undated'
     | 'untitled'
     | 'unfinished'
+    | 'recently-deleted'
     | 'warning';
   readonly message: string;
   /**
@@ -57,6 +58,8 @@ export interface BackupReport {
   readonly exportedAt?: string;
   readonly entryCount: number;
   readonly draftCount: number;
+  /** Entries the backup carries as deleted. Never part of `entryCount`. */
+  readonly recentlyDeletedCount: number;
   /** Counts per kind, highest first, only kinds that appear. */
   readonly byKind: ReadonlyArray<{ kind: EntryKind; count: number }>;
   /** Earliest and latest dated entry, when any entry carries a date. */
@@ -92,6 +95,7 @@ export function unreadableBackup(cause: unknown): BackupReport {
     format: 'not recognised',
     entryCount: 0,
     draftCount: 0,
+    recentlyDeletedCount: 0,
     byKind: [],
     sample: [],
     concerns: [
@@ -110,6 +114,7 @@ export function unreadableBackup(cause: unknown): BackupReport {
 export function describeBackup(parsed: ParsedImport): BackupReport {
   const entries: Entry[] = parsed.entries ?? [];
   const drafts: EntryDraft[] = parsed.drafts ?? [];
+  const deleted: Entry[] = parsed.recentlyDeleted ?? [];
 
   const counts = new Map<EntryKind, number>();
   for (const entry of entries) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
@@ -128,7 +133,17 @@ export function describeBackup(parsed: ParsedImport): BackupReport {
 
   const concerns: BackupConcern[] = [];
 
-  if (entries.length === 0 && drafts.length === 0) {
+  // Counted apart from the journal and named as what they are: folded into
+  // `entryCount` they would promise a restore larger than the one that happens.
+  if (deleted.length > 0) {
+    concerns.push({
+      kind: 'recently-deleted',
+      message: `${deleted.length} recently deleted ${deleted.length === 1 ? 'entry is' : 'entries are'} in here too, kept apart from the journal. Restoring this backup would put ${deleted.length === 1 ? 'it' : 'them'} in Recently deleted, not back among your entries.`,
+      serious: false,
+    });
+  }
+
+  if (entries.length === 0 && drafts.length === 0 && deleted.length === 0) {
     concerns.push({
       kind: 'empty',
       message:
@@ -190,6 +205,7 @@ export function describeBackup(parsed: ParsedImport): BackupReport {
     exportedAt: parsed.exportedAt,
     entryCount: entries.length,
     draftCount: drafts.length,
+    recentlyDeletedCount: deleted.length,
     byKind,
     earliest: dated[0],
     latest: dated[dated.length - 1],

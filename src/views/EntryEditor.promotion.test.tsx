@@ -379,13 +379,13 @@ describe('editor terminal operations fence every delayed write', () => {
     mount({ entryId: READING.id });
     await screen.findByLabelText('Notes');
     const started = gate(); const held = gate(); const deleted = gate();
-    const put = db.putDraft.bind(db); const remove = db.deleteEntry.bind(db);
+    const put = db.putDraft.bind(db); const remove = db.setDeletedAt.bind(db);
     let first = true;
     vi.spyOn(db, 'putDraft').mockImplementation(async (...args) => {
       if (first) { first = false; started.release(); await held.promise; }
       return put(...args);
     });
-    vi.spyOn(db, 'deleteEntry').mockImplementation(async (...args) => {
+    vi.spyOn(db, 'setDeletedAt').mockImplementation(async (...args) => {
       try { return await remove(...args); } finally { deleted.release(); }
     });
     await flushDraft(); await started.promise;
@@ -394,11 +394,13 @@ describe('editor terminal operations fence every delayed write', () => {
     // Drive a whole event-loop turn with the write held. A correct delete may
     // not reach the provider while that older write can still materialize.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const calledBeforeRelease = vi.mocked(db.deleteEntry).mock.calls.length;
+    const calledBeforeRelease = vi.mocked(db.setDeletedAt).mock.calls.length;
     held.release(); await deleted.promise;
     expect(calledBeforeRelease).toBe(0);
+    // Set aside with the entry rather than destroyed, and offered nowhere.
     await waitFor(async () => expect(await db.listDrafts()).toHaveLength(0));
-    expect(await db.getEntry(READING.id)).toBeUndefined();
+    expect(await db.listEntries()).toHaveLength(0);
+    expect((await db.getEntry(READING.id))?.deletedAt).toBeTruthy();
   });
 });
 
@@ -409,7 +411,7 @@ it('restarts draft protection after a confirmed entry deletion fails', async () 
   mount({ entryId: READING.id });
   await screen.findByLabelText('Notes');
   fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Keep these words if deletion fails' } });
-  vi.spyOn(db, 'deleteEntry').mockRejectedValue(new Error('synthetic deletion refusal'));
+  vi.spyOn(db, 'setDeletedAt').mockRejectedValue(new Error('synthetic deletion refusal'));
   fireEvent.click(screen.getByRole('button', { name: 'Delete this entry' }));
   fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }));
   await screen.findByText(/entry could not be deleted.*synthetic deletion refusal/i);
@@ -428,7 +430,7 @@ it('holds the next backup behind deletion failure and recovery even after route 
   await screen.findByLabelText('Notes');
   fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Uncommitted words before leaving during deletion' } });
   const started = gate(); const held = gate();
-  vi.spyOn(db, 'deleteEntry').mockImplementation(async () => {
+  vi.spyOn(db, 'setDeletedAt').mockImplementation(async () => {
     started.release(); await held.promise; throw new Error('synthetic delayed deletion refusal');
   });
   fireEvent.click(screen.getByRole('button', { name: 'Delete this entry' }));
@@ -454,7 +456,7 @@ it('fails the next backup closed when failed deletion recovery cannot become dur
   await screen.findByLabelText('Notes');
   fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Writing that storage must not falsely acknowledge' } });
   const started = gate(); const held = gate();
-  vi.spyOn(db, 'deleteEntry').mockImplementation(async () => {
+  vi.spyOn(db, 'setDeletedAt').mockImplementation(async () => {
     started.release(); await held.promise; throw new Error('synthetic deletion refusal');
   });
   fireEvent.click(screen.getByRole('button', { name: 'Delete this entry' }));
@@ -475,8 +477,8 @@ it('does not navigate over a newer route after the deleting editor unmounts', as
   const view = mount({ entryId: READING.id });
   await screen.findByLabelText('Notes');
   const started = gate(); const held = gate();
-  const remove = db.deleteEntry.bind(db);
-  vi.spyOn(db, 'deleteEntry').mockImplementation(async (...args) => {
+  const remove = db.setDeletedAt.bind(db);
+  vi.spyOn(db, 'setDeletedAt').mockImplementation(async (...args) => {
     started.release(); await held.promise; return remove(...args);
   });
   fireEvent.click(screen.getByRole('button', { name: 'Delete this entry' }));
@@ -486,6 +488,6 @@ it('does not navigate over a newer route after the deleting editor unmounts', as
   window.location.hash = '#/data';
   held.release();
   await settlePendingJournalWrites();
-  expect(await db.getEntry(READING.id)).toBeUndefined();
+  expect((await db.getEntry(READING.id))?.deletedAt).toBeTruthy();
   expect(window.location.hash).toBe('#/data');
 });

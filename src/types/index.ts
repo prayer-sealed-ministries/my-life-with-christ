@@ -365,6 +365,22 @@ export interface Entry {
   sourceMaterial?: SourceMaterial;
   /** Private is the default, always. */
   visibility: Visibility;
+  /**
+   * When this entry was put in Recently Deleted, if it is there.
+   *
+   * Absent means live, which is what every entry ever written already says —
+   * so an older journal, an older archive and an older build all read exactly
+   * as before. Deleting sets this and changes nothing else: every word is
+   * still here, which is what makes a restore a restore rather than a
+   * reconstruction, and what makes the whole feature withdrawable without
+   * losing anything.
+   *
+   * It is swept after thirty days, when the app is next opened. A sweep is
+   * the only thing in the product that destroys writing without being asked
+   * at that moment, which is why the screen says the date out loud and why
+   * "Delete forever" asks first.
+   */
+  deletedAt?: string;
   createdAt: string;
   updatedAt: string;
   /**
@@ -492,6 +508,20 @@ export interface JourneyExport {
    * not one.
    */
   drafts?: EntryDraft[];
+  /**
+   * Entries that were in Recently Deleted when the copy was made.
+   *
+   * Only present when the person exporting asked for them; the default leaves
+   * them out, and the README says how many were left out when it did. They
+   * travel in a list of their own rather than inside `entries` so that nothing
+   * which reads a journal can show a deleted entry as live by forgetting to
+   * check a field — the same reason `drafts` is a separate list.
+   *
+   * Every one of them still carries its own `deletedAt`, so a reader with a
+   * text editor and no app can tell what this list is, and so an importer that
+   * ignores the label still cannot resurrect them.
+   */
+  recentlyDeleted?: Entry[];
   /** An original opaque value, or a complete-source-map preservation carrier. */
   _unmigrated?: unknown;
   [field: string]: unknown;
@@ -512,9 +542,20 @@ export type ImportMode = 'merge' | 'replace';
 /** What an import would do, shown before anything is written. */
 export interface ImportPreview {
   mode: ImportMode;
+  /** Live entries the file holds. Never includes deleted ones. */
   incoming: number;
   /**
-   * Entries already in this journal — exactly the set replace would delete.
+   * Entries the file holds as recently deleted.
+   *
+   * Its own number, next to its own sentence. Folded into `incoming` it would
+   * promise a journal N entries larger than the one the person would see, and
+   * the gap would appear only after the import had already happened.
+   */
+  incomingRecentlyDeleted: number;
+  /** Entries in Recently Deleted here, which replace would destroy as well. */
+  existingRecentlyDeleted: number;
+  /**
+   * Live entries already in this journal, all of which replace would delete.
    *
    * Carried on the preview rather than counted again by whoever is describing
    * it. A second, separately-timed read can disagree with this one, and the

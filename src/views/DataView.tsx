@@ -107,6 +107,11 @@ function lastExportedWords(iso: string | undefined, now: Date): string {
   return `Last exported ${days} days ago — ${months === 1 ? 'about a month' : `about ${months} months`}. Worth doing again now.`;
 }
 
+/** What an import button is about to bring in, deleted entries named apart. */
+const incomingWords = (preview: ImportPreview): string =>
+  plural(preview.incoming, 'entry', 'entries') +
+  (preview.incomingRecentlyDeleted > 0 ? ` and ${preview.incomingRecentlyDeleted} recently deleted` : '');
+
 /**
  * Debug-only tooling. The import sits behind the build-time constant rather
  * than only the render, because a statically imported module survives
@@ -133,6 +138,14 @@ export default function DataView() {
     [],
     0,
   );
+
+  const { data: deletedCount } = useStorageQuery(
+    async (provider) => (await provider.listEntries({ deleted: 'only' })).length,
+    [],
+    0,
+  );
+  /** Off every time this page is opened. It is a decision about one file. */
+  const [includeDeleted, setIncludeDeleted] = useState(false);
 
   // A broken database is not a reason to offer an export that cannot read it,
   // or an import that cannot write. The message below says so; these enforce it.
@@ -231,6 +244,7 @@ export default function DataView() {
         topics,
         profile: DATA_PROFILE,
         filter,
+        includeRecentlyDeleted: includeDeleted,
         // Where the bytes go is the platform's business, not this view's.
         files,
         // Use the context writer so the durable value and the line on this
@@ -256,12 +270,17 @@ export default function DataView() {
                 ? `The file was saved, but the app could not update its backup reminder: ${recordingError}. Keep the file, and export again after storage is working.`
               : '',
       );
+      const deletedWords = archive.recentlyDeletedCount > 0
+        ? ` It also holds ${archive.recentlyDeletedCount} recently deleted, in a separate list.`
+        : archive.recentlyDeletedOmitted > 0
+          ? ` ${archive.recentlyDeletedOmitted} recently deleted ${archive.recentlyDeletedOmitted === 1 ? 'is' : 'are'} not in it.`
+          : '';
       setExportMessage(
         delivery !== 'committed' || !current
           ? ''
           : filter
-            ? `Saved ${archive.filename} — ${plural(archive.entryCount, 'entry', 'entries')}, with ${plural(archive.excludedCount, 'entry', 'entries')} left out. This is not a backup of the whole journal.`
-            : `Saved ${archive.filename} — ${plural(archive.entryCount, 'entry', 'entries')}. Keep it somewhere that is not this device.`,
+            ? `Saved ${archive.filename} — ${plural(archive.entryCount, 'entry', 'entries')}, with ${plural(archive.excludedCount, 'entry', 'entries')} left out.${deletedWords} This is not a backup of the whole journal.`
+            : `Saved ${archive.filename} — ${plural(archive.entryCount, 'entry', 'entries')}.${deletedWords} Keep it somewhere that is not this device.`,
       );
     } catch (cause) {
       setExportError(
@@ -452,9 +471,12 @@ export default function DataView() {
       const outcome = await applyImport(parsed, storage, mode, baseline.token);
       touch();
       const receipt = outcome.replaced
-          ? `Replaced your journal from ${fileName}: the previous entries, unfinished drafts and journal-level metadata were replaced atomically by ${plural(outcome.imported, 'entry', 'entries')} and ${plural(outcome.draftsImported, 'unfinished draft', 'unfinished drafts')} with the file's metadata.`
+          ? `Replaced your journal from ${fileName}: the previous entries, anything in Recently deleted, unfinished drafts and journal-level metadata were replaced atomically by ${plural(outcome.imported, 'entry', 'entries')} and ${plural(outcome.draftsImported, 'unfinished draft', 'unfinished drafts')} with the file's metadata.`
           : `Merged ${fileName}: ${plural(outcome.imported, 'entry', 'entries')} and ${plural(outcome.draftsImported, 'unfinished draft', 'unfinished drafts')} written; ${plural(outcome.entriesSkipped, 'entry', 'entries')} and ${plural(outcome.draftsSkipped, 'draft', 'drafts')} already present and skipped${outcome.conflictsPreserved ? `; ${plural(outcome.conflictsPreserved, 'conflicting entry', 'conflicting entries')} kept as separate copies` : ''}${outcome.draftConflictsPreserved ? `; ${plural(outcome.draftConflictsPreserved, 'conflicting draft', 'conflicting drafts')} kept as separate copies` : ''}.`;
-      setImportResult(receipt + (parsed.envelopeMetadata?.length ? ' Journal-level metadata was preserved.' : ''));
+      const deletedReceipt = outcome.recentlyDeletedImported > 0
+        ? ` ${outcome.recentlyDeletedImported} went to Recently deleted, as ${outcome.recentlyDeletedImported === 1 ? 'it was' : 'they were'} in the file.`
+        : '';
+      setImportResult(receipt + deletedReceipt + (parsed.envelopeMetadata?.length ? ' Journal-level metadata was preserved.' : ''));
       clearPending();
     } catch (cause) {
       if (cause instanceof JournalChangedError) {
@@ -497,7 +519,7 @@ export default function DataView() {
     {
       value: 'replace',
       label: 'Replace — destructive',
-      detail: `Deletes all ${plural(counted.existing, 'entry', 'entries')} in this journal first, along with ${plural(counted.existingDrafts, 'unfinished draft', 'unfinished drafts')} and journal-level metadata, then writes the file's journal atomically. There is no undo.`,
+      detail: `Deletes all ${plural(counted.existing, 'entry', 'entries')} in this journal first, along with ${counted.existingRecentlyDeleted > 0 ? `${counted.existingRecentlyDeleted} recently deleted, ` : ''}${plural(counted.existingDrafts, 'unfinished draft', 'unfinished drafts')} and journal-level metadata, then writes the file's journal atomically. There is no undo.`,
     },
   ];
 
@@ -554,6 +576,36 @@ export default function DataView() {
               ? 'Counting your entries…'
               : `${plural(entryCount, 'entry', 'entries')} in this journal.`}
         </p>
+
+        {/*
+          Only when there is something to decide about. Left out unless ticked,
+          and the number is said either way: a file that quietly omitted
+          writing, or quietly carried it, would be wrong in opposite
+          directions.
+        */}
+        {!blocked && deletedCount > 0 ? (
+          <div className="text-sm text-ink-soft">
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                checked={includeDeleted}
+                disabled={busy !== 'none'}
+                aria-describedby="include-deleted-hint"
+                onChange={(event) => setIncludeDeleted(event.target.checked)}
+                className="h-5 w-5 rounded border-line-strong"
+              />
+              Include recently deleted
+            </label>
+            <p id="include-deleted-hint" className="measure">
+              {includeDeleted
+                ? `${plural(deletedCount, 'deleted entry', 'deleted entries')} will be in the file, in a separate list marked as deleted. ${deletedCount === 1 ? 'It stays' : 'They stay'} out of the book and the notes.`
+                : `${plural(deletedCount, 'deleted entry', 'deleted entries')} will be left out of the file.`}{' '}
+              <Link to={{ name: 'recentlyDeleted' }} className="underline focus-visible:outline-2">
+                See what is there
+              </Link>
+            </p>
+          </div>
+        ) : null}
 
         <Button
           ref={fullExportButton}
@@ -934,6 +986,9 @@ export default function DataView() {
               {parsed && parsed.drafts.length > 0
                 ? `, and ${plural(parsed.drafts.length, 'unfinished draft', 'unfinished drafts')}`
                 : ''}
+              {preview.incomingRecentlyDeleted > 0
+                ? `, and ${preview.incomingRecentlyDeleted} recently deleted`
+                : ''}
               .
             </p>
 
@@ -1044,10 +1099,10 @@ export default function DataView() {
                 {importing
                   ? 'Importing…'
                   : mode === 'replace'
-                    ? `Delete everything and import ${plural(preview.incoming, 'entry', 'entries')}`
+                    ? `Delete everything and import ${incomingWords(preview)}`
                     : preview.incoming === 0 && parsed?.drafts.length === 0 && parsed.envelopeMetadata?.length
                       ? 'Merge journal metadata'
-                      : `Merge ${plural(preview.incoming, 'entry', 'entries')}`}
+                      : `Merge ${incomingWords(preview)}`}
               </Button>
               <Button onClick={clearPending} disabled={importing}>
                 Cancel

@@ -10,6 +10,7 @@
 
 import { Link } from '../app/router';
 import { PRIVACY_POLICY_LABEL, PRIVACY_POLICY_URL } from '../lib/privacy-policy';
+import { RECENTLY_DELETED_DAYS } from '../storage/semantics';
 
 export default function HelpView() {
   return (
@@ -199,6 +200,16 @@ export default function HelpView() {
           The <strong>&#x22ef;</strong> button beside them holds what you need less often.
           <strong> Select entries</strong> is there: it turns the list into checkboxes so several
           can be deleted at once, with a confirm step and an undo afterwards.
+        </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          A deleted entry waits in{' '}
+          <Link to={{ name: 'recentlyDeleted' }} className="underline focus-visible:outline-2">
+            Recently deleted
+          </Link>{' '}
+          for {RECENTLY_DELETED_DAYS} days, where you can put it back or delete it for good. Nothing
+          is removed while the app is closed: an entry whose time is up goes the next time you open
+          it. Exports leave deleted entries out and say how many, unless you tick{' '}
+          <strong>Include recently deleted</strong>.
         </p>
       </section>
 

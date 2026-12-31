@@ -177,3 +177,22 @@ describe('a file that could not be read', () => {
     expect(report.concerns[0].message).toMatch(/Nothing on this device was changed/);
   });
 });
+
+describe('a backup that carries recently deleted entries', () => {
+  const deleted = entry({ id: 'z', title: 'ZZ Deleted', deletedAt: '2026-12-20T09:00:00.000Z' });
+
+  it('counts them apart, and never samples them as part of the journal', () => {
+    const report = describeBackup(parsed({ recentlyDeleted: [deleted] }));
+    expect(report.entryCount).toBe(1);
+    expect(report.recentlyDeletedCount).toBe(1);
+    expect(report.sample.map((item) => item.title)).not.toContain('ZZ Deleted');
+    expect(report.concerns.find((c) => c.kind === 'recently-deleted')?.message).toMatch(/not back among your entries/);
+    // Worth knowing, and not a fault in the file.
+    expect(backupVerdict(report)).toMatch(/nothing is missing or damaged/);
+  });
+
+  it('does not call a backup holding only deleted entries empty', () => {
+    const report = describeBackup(parsed({ entries: [], recentlyDeleted: [deleted] }));
+    expect(report.concerns.map((c) => c.kind)).not.toContain('empty');
+  });
+});

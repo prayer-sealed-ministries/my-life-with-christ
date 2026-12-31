@@ -23,6 +23,7 @@ import { selectStorageProvider, type StorageKind } from '../platform/storage';
 import { requiredStorageKind } from '../platform/runtime';
 import { StorageUnavailable } from './StorageUnavailable';
 import type { StorageProvider } from '../storage/StorageProvider';
+import { SWEEP_DELAY_MS, sweepRecentlyDeleted } from '../lib/sweep-deleted';
 import type { Settings } from '../types';
 
 interface StorageValue {
@@ -85,6 +86,7 @@ export function StorageContextProvider({
   useEffect(() => {
     if (!storage) return;
     let cancelled = false;
+    let sweep: ReturnType<typeof setTimeout> | undefined;
     storage
       .open()
       .then(() => storage.getSettings())
@@ -92,6 +94,22 @@ export function StorageContextProvider({
         if (cancelled) return;
         setSettings(loaded);
         setReady(true);
+        /*
+          The Recently Deleted sweep, once per launch, after the journal is
+          open and after the launch is over. Finding what is due means reading
+          every entry, and Fast Capture is held to a startup that reads none.
+
+          Deliberately not awaited and deliberately not allowed to fail the
+          launch: this is housekeeping, and an app that refused to start
+          because it could not delete something would be trading a lifetime of
+          writing for a tidy-up. `sweepRecentlyDeleted` does nothing at all
+          when the journal cannot be read.
+        */
+        sweep = setTimeout(() => {
+          void sweepRecentlyDeleted(storage).then((result) => {
+            if (!cancelled && result.swept > 0) setRevision((current) => current + 1);
+          });
+        }, SWEEP_DELAY_MS);
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
@@ -119,6 +137,7 @@ export function StorageContextProvider({
         setReady(true);
       });
     return () => {
+      clearTimeout(sweep);
       cancelled = true;
     };
   }, [storage, kind]);

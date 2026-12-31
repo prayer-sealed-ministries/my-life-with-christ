@@ -35,7 +35,7 @@ export function SyntheticCleanup() {
   const [done, setDone] = useState('');
 
   const { data: finds, loading } = useStorageQuery<SyntheticFinds>(
-    async (provider) => findSynthetic(await provider.listEntries(), await provider.listDrafts()),
+    async (provider) => findSynthetic(await provider.listEntries({ deleted: 'include' }), await provider.listDrafts()),
     [],
     NOTHING,
   );

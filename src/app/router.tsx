@@ -80,6 +80,7 @@ export type Route =
   | { name: 'write' }
   | { name: 'data' }
   | { name: 'checkBackup' }
+  | { name: 'recentlyDeleted' }
   | { name: 'import' }
   | { name: 'legacy' }
   | { name: 'settings' }
@@ -165,6 +166,8 @@ export function parseHash(hash: string): Route {
       return { name: 'data' };
     case 'check-backup':
       return { name: 'checkBackup' };
+    case 'recently-deleted':
+      return { name: 'recentlyDeleted' };
     case 'import':
       return { name: 'import' };
     case 'legacy':
@@ -229,6 +232,8 @@ export function href(route: Route): string {
       return '#/data';
     case 'checkBackup':
       return '#/check-backup';
+    case 'recentlyDeleted':
+      return '#/recently-deleted';
     case 'import':
       return '#/import';
     case 'legacy':

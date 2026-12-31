@@ -24,9 +24,12 @@ import {
   distinctValues,
   entryToCreate,
   indexed,
+  isDeleted,
   matches,
   DraftConflictError,
   assertEntryPatchCurrent,
+  visibleDrafts,
+  withDeletedAt,
 } from './semantics';
 import { mergeEnvelopeMetadata, type JournalEnvelopeMetadata } from './envelope-metadata';
 import { promotedDraftMetadata } from '../lib/entry-draft';
@@ -146,10 +149,25 @@ export class DexieStorageProvider implements StorageProvider {
     });
   }
 
+  async setDeletedAt(ids: string[], deletedAt: string | null): Promise<Entry[]> {
+    return this.db.transaction('rw', this.db.entries, async () => {
+      const found: Entry[] = [];
+      for (const id of ids) {
+        const row = (await this.db.entries.get(id)) as EntryRow | undefined;
+        if (!row) continue;
+        const entry = fromRow(row);
+        found.push(entry);
+        await this.db.entries.put(toRow(withDeletedAt(entry, deletedAt)));
+      }
+      return found;
+    });
+  }
+
   async findEntriesForExactAnchor(anchor: AnchorLookup): Promise<Entry[]> {
     const key = anchorLookupKey(anchor);
     const rows = (await this.db.entries.where('anchorKeys').equals(key).toArray()) as EntryRow[];
-    return rows.map(fromRow).sort(byDateDescending);
+    // An index lookup, so it does not pass through `matches` and has to say so.
+    return rows.map(fromRow).filter((entry) => !isDeleted(entry)).sort(byDateDescending);
   }
 
   async putEntries(entries: Entry[]): Promise<void> {
@@ -244,7 +262,13 @@ export class DexieStorageProvider implements StorageProvider {
   }
 
   async listDrafts(): Promise<EntryDraft[]> {
-    return (await this.db.drafts.toArray()).sort(byRecency);
+    return this.db.transaction('r', this.db.drafts, this.db.entries, async () => {
+      const drafts = await this.db.drafts.toArray();
+      const parents = await this.db.entries.bulkGet(
+        drafts.flatMap((draft) => (draft.entryId === undefined ? [] : [draft.entryId])),
+      );
+      return visibleDrafts(drafts, parents.filter((row) => row !== undefined)).sort(byRecency);
+    });
   }
 
   async deleteDraft(id: string, expected?: EntryDraft): Promise<void> {
@@ -273,18 +297,18 @@ export class DexieStorageProvider implements StorageProvider {
   }
 
   async listTags(): Promise<string[]> {
-    return distinctValues(await this.allEntries(), TAGS);
+    return distinctValues(await this.liveEntries(), TAGS);
   }
 
   async listSpeakers(): Promise<string[]> {
-    return distinctValues(await this.allEntries(), SPEAKERS);
+    return distinctValues(await this.liveEntries(), SPEAKERS);
   }
 
   async listPlaces(): Promise<string[]> {
-    return distinctValues(await this.allEntries(), PLACES);
+    return distinctValues(await this.liveEntries(), PLACES);
   }
 
-  private async allEntries(): Promise<Entry[]> {
-    return (await this.db.entries.toArray()).map(fromRow);
+  private async liveEntries(): Promise<Entry[]> {
+    return (await this.db.entries.toArray()).map(fromRow).filter((entry) => !isDeleted(entry));
   }
 }

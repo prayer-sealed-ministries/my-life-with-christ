@@ -110,7 +110,8 @@ export async function commitImport(
   const accepted = candidates.filter((candidate) => candidate.include);
   if (accepted.length === 0) return { imported: 0, failures: [] };
 
-  const existing = await storage.listEntries();
+  // Deleted ones too: their ids are still taken until they are gone for good.
+  const existing = await storage.listEntries({ deleted: 'include' });
   const taken = new Set(existing.map((entry) => entry.id));
 
   const importedAt = now();

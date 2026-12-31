@@ -31,7 +31,7 @@ const KNOWN_FIELDS = new Set([
   'id', 'kind', 'title', 'date', 'place', 'speaker', 'sermonSeries', 'anchors',
   'scriptureRefs', 'notes', 'reflection', 'prayer', 'links', 'tags',
   'forDescendants', 'visibility', 'createdAt', 'updatedAt', 'source', 'sourceMaterial',
-  '_unmigrated',
+  'deletedAt', '_unmigrated',
 ]);
 
 const SOURCE_FIELDS = new Set(['format', 'importedAt', 'filename', 'itemIndex', 'parserVersion', 'page']);
@@ -233,6 +233,19 @@ export interface MigrationResult {
    * app. An absent key is the v1 reading and is not an error.
    */
   drafts: EntryDraft[];
+  /**
+   * Entries this archive carried as Recently Deleted.
+   *
+   * Kept out of `entries` so that a count, a preview or a report of "the
+   * journal" never silently includes writing its owner had deleted. Which list
+   * of the FILE they arrived in does not decide this: an entry carrying
+   * `deletedAt` lands here whichever array held it, because the field is what
+   * means deleted and a label can be wrong.
+   *
+   * Always an array. Empty for every archive written before Recently Deleted
+   * existed, which is the v1 reading and not an error.
+   */
+  recentlyDeleted: Entry[];
   /** Human-readable notes on everything the migration changed or could not map. */
   warnings: string[];
   migratedFrom?: number;
@@ -413,6 +426,17 @@ export function migrateEntry(raw: unknown, context: MigrationContext, warnings: 
     'a list of links',
   );
   preserveMalformed('forDescendants', typeof value.forDescendants === 'boolean', 'true or false');
+  /*
+   * Recently Deleted has to be a FIELD the migration knows, not an extension.
+   *
+   * An unrecognised key is preserved faithfully — in `_unmigrated`, off the
+   * entry itself. For every other field that is exactly right. For this one it
+   * would be a resurrection: the entry would come back from its own archive
+   * with no `deletedAt` on it, and therefore live, in every list, in the book,
+   * with its thirty days silently restarted. The field is preserved here
+   * instead, where it keeps meaning what it says.
+   */
+  preserveMalformed('deletedAt', typeof value.deletedAt === 'string', 'text');
   preserveMalformed(
     'visibility',
     value.visibility === 'private' || value.visibility === 'shared',
@@ -443,6 +467,10 @@ export function migrateEntry(raw: unknown, context: MigrationContext, warnings: 
     createdAt: str(value.createdAt, now),
     updatedAt: str(value.updatedAt, str(value.createdAt, now)),
   };
+
+  // Empty string is not a date, and `isDeleted` already treats it as live;
+  // carrying it would make two spellings of "live" where there is one.
+  if (typeof value.deletedAt === 'string' && value.deletedAt !== '') entry.deletedAt = value.deletedAt;
 
   if (typeof value.place === 'string') entry.place = value.place;
   if (typeof value.speaker === 'string') entry.speaker = value.speaker;
@@ -710,36 +738,84 @@ export function migrateExport(raw: unknown, context: MigrationContext = {}): Mig
     );
   }
 
+  if (Object.hasOwn(envelope, 'recentlyDeleted') && !Array.isArray(envelope.recentlyDeleted)) {
+    throw new Error('This file has a "recentlyDeleted" field that is not a list, so nothing was restored.');
+  }
+
   const entries: Entry[] = [];
+  const recentlyDeleted: Entry[] = [];
   const entryIds = new Set<string>();
-  for (const item of envelope.entries) {
-    const entry = migrateEntry(item, context, warnings);
-    if (!entry) {
-      throw new Error('An entry in this backup is malformed, so nothing was restored.');
+  /*
+   * Both lists, read the same way and sharing one id space.
+   *
+   * `labelledDeleted` says which array of the file a record came out of; the
+   * entry's own `deletedAt` says whether it IS deleted. They normally agree.
+   * Where they do not, the field wins for entries that carry one, and the
+   * label is believed for entries that carry none — a file cannot say "these
+   * are deleted" and then have them arrive live, and it cannot say "this is
+   * live" and have us ignore a timestamp written on the record itself.
+   */
+  for (const [list, labelledDeleted] of [
+    [envelope.entries as unknown[], false],
+    [(envelope.recentlyDeleted as unknown[]) ?? [], true],
+  ] as const) {
+    for (const item of list) {
+      const entry = migrateEntry(item, context, warnings);
+      if (!entry) {
+        throw new Error('An entry in this backup is malformed, so nothing was restored.');
+      }
+      if (entryIds.has(entry.id)) {
+        throw new Error(`This journal contains the entry id "${entry.id}" more than once.`);
+      }
+      entryIds.add(entry.id);
+
+      if (entry.deletedAt) {
+        recentlyDeleted.push(entry);
+      } else if (labelledDeleted) {
+        // Listed as deleted with nothing saying when. Stamping the archive's
+        // own date keeps the thirty days roughly where the writer left them,
+        // rather than restarting the clock on the day of the import.
+        const stamped = typeof envelope.exportedAt === 'string' && envelope.exportedAt
+          ? envelope.exportedAt
+          : new Date().toISOString();
+        warnings.push(
+          `Entry ${entry.id} was listed as recently deleted with no deletion date; ${stamped} was recorded so it stays out of the journal.`,
+        );
+        recentlyDeleted.push({ ...entry, deletedAt: stamped });
+      } else {
+        entries.push(entry);
+      }
     }
-    if (entryIds.has(entry.id)) {
-      throw new Error(`This journal contains the entry id "${entry.id}" more than once.`);
-    }
-    entryIds.add(entry.id);
-    entries.push(entry);
   }
 
   const drafts = readDrafts(envelope.drafts, warnings);
   const draftIds = new Set<string>();
-  for (const draft of drafts) {
+  for (const [index, draft] of drafts.entries()) {
     if (draftIds.has(draft.id)) {
       throw new Error(`This journal contains the draft id "${draft.id}" more than once.`);
     }
     draftIds.add(draft.id);
     if (draft.entryId && !entryIds.has(draft.entryId)) {
-      throw new Error(
-        `Draft ${draft.id} refers to entry ${draft.entryId}, which is not present in this backup.`,
+      /*
+       * Unsaved changes to an entry that is not in this file.
+       *
+       * This used to refuse the whole journal, and the website had been
+       * writing such files: delete an entry with a draft open on it, or choose
+       * a draft without its entry, and the backup it handed over could not be
+       * restored here. Nothing about the words is in doubt, so they come in as
+       * writing of their own and the missing link is said out loud.
+       */
+      const { entryId, ...loose } = draft;
+      drafts[index] = loose;
+      warnings.push(
+        `An unfinished draft held changes to entry ${entryId}, which is not in this file. Its words are kept as a draft of their own.`,
       );
     }
   }
 
   return {
     entries,
+    recentlyDeleted,
     drafts,
     warnings,
     migratedFrom: version !== undefined && version !== CURRENT_VERSION ? version : undefined,

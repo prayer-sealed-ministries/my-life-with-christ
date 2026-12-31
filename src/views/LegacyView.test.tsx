@@ -31,6 +31,7 @@ const brokenStorage = (): StorageProvider => {
     createEntry: fail,
     updateEntry: fail,
     deleteEntry: fail,
+    setDeletedAt: fail,
     findEntriesForExactAnchor: fail,
     putEntries: fail,
     replaceEntries: fail,

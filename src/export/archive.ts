@@ -43,7 +43,18 @@ export interface BuildArchiveOptions {
    * entries and never reach the book.
    */
   drafts?: EntryDraft[];
-  /** Every entry in the journal, so a filtered export can say what it omitted. */
+  /**
+   * Every entry currently in Recently Deleted, whether or not it is carried.
+   *
+   * Always all of them: the archive has to be able to say how many were left
+   * out, and a caller that passed only the ones it wanted carried could not
+   * tell the difference between "none were deleted" and "some were, and are
+   * not in here". `includeRecentlyDeleted` is the one decision.
+   */
+  recentlyDeleted?: Entry[];
+  /** Off by default. Deleted writing leaves the device only when asked for. */
+  includeRecentlyDeleted?: boolean;
+  /** Every LIVE entry in the journal, so a filtered export can say what it omitted. */
   allEntries?: Entry[];
   filter?: ExportFilter;
   outlineBooks: OutlineBook[];
@@ -59,6 +70,10 @@ export interface BuiltArchive {
   paths: string[];
   entryCount: number;
   excludedCount: number;
+  /** How many Recently Deleted entries this archive carries. */
+  recentlyDeletedCount: number;
+  /** How many were in Recently Deleted and deliberately left out. */
+  recentlyDeletedOmitted: number;
 }
 
 /** Does an entry pass the filter? */
@@ -140,11 +155,41 @@ export async function buildContext(options: BuildArchiveOptions): Promise<Export
     options.outlineBooks.flatMap((book) => book.entries.map((entry) => [entry.id, entry] as const)),
   );
 
+  /*
+   * A filtered export carries no deleted entries at all, and still counts them.
+   *
+   * A filter describes live writing — dates, kinds, books — and there is no
+   * honest way to narrow a list of deleted entries by it. The same reasoning
+   * that keeps drafts out of a partial export keeps these out. The number is
+   * a fact about the journal rather than about the filter, so it is still said.
+   */
+  const deleted = options.recentlyDeleted ?? [];
+  const carried = options.includeRecentlyDeleted && !options.filter ? deleted : [];
+
+  /*
+   * No draft may name an entry this file does not hold.
+   *
+   * It happens when an entry is deleted in one tab and still being written in
+   * another: the later words are kept, and the entry they were changes to is
+   * left out. Every build before this one refuses a whole journal over a
+   * single draft like that, so the backup would be written, saved, and found
+   * to be useless on the day it was needed. The words travel as writing of
+   * their own instead, which is what they have become.
+   */
+  const inFile = new Set([...entries, ...carried].map((entry) => entry.id));
+  const drafts = (options.drafts ?? []).map((draft) => {
+    if (draft.entryId === undefined || inFile.has(draft.entryId)) return draft;
+    const { entryId: _notInThisFile, ...loose } = draft;
+    return loose;
+  });
+
   return {
     entries,
+    recentlyDeleted: carried,
+    recentlyDeletedOmitted: deleted.length - carried.length,
     // Absent for callers that do not have them — a context built for a preview
     // or a test is still a valid one.
-    drafts: options.drafts ?? [],
+    drafts,
     envelopeMetadata: options.filter ? [] : options.envelopeMetadata ?? [],
     filter: options.filter,
     excludedCount: Math.max(0, (options.allEntries?.length ?? entries.length) - entries.length),
@@ -175,6 +220,9 @@ export function buildJourneyJson(ctx: ExportContext): JourneyExport {
     // That is what keeps the format at version 1: the key is additive, and its
     // absence is the v1 reading.
     ...(ctx.drafts.length > 0 ? { drafts: ctx.drafts } : {}),
+    // Same additive rule, same reason, and a list of its own: nothing that
+    // reads `entries` can show one of these as live by forgetting to look.
+    ...(ctx.recentlyDeleted.length > 0 ? { recentlyDeleted: ctx.recentlyDeleted } : {}),
     ...exportEnvelopeMetadata(ctx.filter ? [] : ctx.envelopeMetadata),
   };
 }
@@ -231,6 +279,8 @@ export async function buildArchive(options: BuildArchiveOptions): Promise<BuiltA
     paths: files.map((file) => file.path),
     entryCount: ctx.entries.length,
     excludedCount: ctx.excludedCount,
+    recentlyDeletedCount: ctx.recentlyDeleted.length,
+    recentlyDeletedOmitted: ctx.recentlyDeletedOmitted,
   };
 }
 

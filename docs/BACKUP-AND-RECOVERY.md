@@ -26,13 +26,18 @@ when the operating system supplies that signal. Operating systems can still
 terminate a process without warning, so text typed inside the current short
 window is not described as durably saved until its draft write completes.
 
-Deleting a finished entry also deletes recovery drafts attached to that entry
-in the same storage transaction. Loose drafts and drafts for other entries are
-not removed.
+Deleting a finished entry sets it aside in Recently Deleted for thirty days,
+together with any unsaved changes to it. Nothing is destroyed until the entry is
+deleted for good, or its thirty days are up and the app is next opened; its
+recovery drafts go with it then, except words written after the deletion.
+Exports leave deleted entries out and say how many, unless "Include recently
+deleted" is ticked. If it is, they travel in `recentlyDeleted`, a list of their
+own in `data/journey.json`, and arrive on another device still deleted.
 
 ## What counts as a verified backup
 
-A full export includes finished entries and every recovery draft. If any
+A full export includes finished entries and every recovery draft, except that
+anything in Recently Deleted is left out unless it was asked for. If any
 required read or archive-building step fails, no complete-backup success is
 reported and the backup reminder is not reset.
 

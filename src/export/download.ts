@@ -16,6 +16,7 @@
 import type { FileSaver, OutgoingFile, SaveResult } from '../platform/ports';
 import type { StorageProvider } from '../storage/StorageProvider';
 import { buildArchive, matchesFilter, type BuildArchiveOptions, type BuiltArchive } from './archive';
+import { isDeleted, visibleDrafts } from '../storage/semantics';
 import type { ExportFilter, Settings } from '../types';
 
 /** The zip media type, named once so the port and its tests agree. */
@@ -50,7 +51,10 @@ export interface ExportOutcome {
 }
 
 export interface ExportEverythingOptions
-  extends Omit<BuildArchiveOptions, 'entries' | 'allEntries' | 'filter' | 'drafts' | 'envelopeMetadata'> {
+  extends Omit<
+    BuildArchiveOptions,
+    'entries' | 'allEntries' | 'filter' | 'drafts' | 'envelopeMetadata' | 'recentlyDeleted'
+  > {
   storage: StorageProvider;
   filter?: ExportFilter;
   /** Where the bytes go. The web binding downloads them. */
@@ -72,7 +76,22 @@ export async function exportEverything(options: ExportEverythingOptions): Promis
   const { storage, filter, files, recordSettings, ...rest } = options;
 
   const snapshot = await storage.readJournalSnapshot();
-  const allEntries = snapshot.entries;
+
+  /*
+   * The snapshot is everything on the device, deleted entries included — it
+   * has to be, because the same read produces the token that detects a journal
+   * changing underneath an export, and a token blind to deleted entries would
+   * call a changed journal unchanged.
+   *
+   * The archive is not everything on the device. Deleted entries are left out
+   * of it unless they were asked for, and they are never counted as part of
+   * the journal: `allEntries` below is what a filter is measured against, and
+   * including them there would make every export from a journal with anything
+   * in Recently Deleted announce itself as a partial copy with an unexplained
+   * gap in it.
+   */
+  const recentlyDeleted = snapshot.entries.filter(isDeleted);
+  const allEntries = snapshot.entries.filter((entry) => !isDeleted(entry));
   const entries = filter ? allEntries.filter((entry) => matchesFilter(entry, filter)) : allEntries;
 
   /*
@@ -84,10 +103,21 @@ export async function exportEverything(options: ExportEverythingOptions): Promis
    * backup of the whole journal — and filters describe entries, not drafts, so
    * there is no honest way to narrow them.
    */
-  const drafts = filter ? [] : snapshot.drafts;
+  /*
+   * Unsaved changes to a deleted entry go wherever the entry goes. Carried
+   * without it, they would arrive on the next device as a loose draft: the
+   * deleted words, back on the front page, under "Continue".
+   */
+  const drafts = filter
+    ? []
+    : rest.includeRecentlyDeleted
+      ? snapshot.drafts
+      : visibleDrafts(snapshot.drafts, snapshot.entries);
   const envelopeMetadata = filter ? [] : snapshot.envelopeMetadata;
 
-  const archive = await buildArchive({ ...rest, entries, allEntries, filter, drafts, envelopeMetadata });
+  const archive = await buildArchive({
+    ...rest, entries, allEntries, filter, drafts, envelopeMetadata, recentlyDeleted,
+  });
   const { status: delivery } = await files.save(outgoingArchive(archive));
   const current =
     delivery === 'cancelled' || filter ? true : await storage.journalMatches(snapshot.token);
