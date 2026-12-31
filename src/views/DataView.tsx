@@ -761,6 +761,21 @@ export default function DataView() {
           you press the button that says so.
         </p>
 
+        {/*
+          Offered here because this is where somebody is holding a backup and
+          wondering about it — and because the honest way to find out whether
+          an old file is still good should not be to restore it over the
+          journal they still have.
+        */}
+        <p className="text-sm">
+          <Link to={{ name: 'checkBackup' }} className="underline focus-visible:outline-2">
+            Check a backup without opening it
+          </Link>{' '}
+          <span className="text-ink-soft">
+            — see what is inside a file, and whether anything is missing or damaged.
+          </span>
+        </p>
+
         <div>
           <label
             htmlFor="import-file"
