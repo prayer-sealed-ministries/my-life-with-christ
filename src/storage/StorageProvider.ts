@@ -37,6 +37,14 @@ export interface EntryQuery {
   from?: string;
   to?: string;
   forDescendantsOnly?: boolean;
+  /**
+   * Whether Recently Deleted entries are wanted.
+   *
+   * Absent means `exclude`, so every caller written before Recently Deleted
+   * existed keeps its meaning exactly. `only` is the Recently Deleted screen;
+   * `include` is for whatever has to see every id on the device.
+   */
+  deleted?: 'exclude' | 'only' | 'include';
 }
 
 export interface StorageProvider {
@@ -51,7 +59,25 @@ export interface StorageProvider {
 
   createEntry(entry: NewEntry): Promise<Entry>;
   updateEntry(id: string, patch: Partial<Entry>, options?: UpdateEntryOptions): Promise<Entry>;
+  /**
+   * Destroy an entry and its drafts. "Delete forever" and the sweep, only.
+   *
+   * What a reader calls deleting is `setDeletedAt`, which destroys nothing.
+   */
   deleteEntry(id: string): Promise<void>;
+  /**
+   * Put entries in Recently Deleted, or with `null` take them out again.
+   *
+   * One transaction that changes that field and nothing else, against the rows
+   * as they are NOW. Every caller that instead wrote back a copy it was
+   * holding — an Undo, a restore from a list drawn ten minutes ago — could
+   * replace words saved in between with older ones, and say it had worked.
+   *
+   * An id that is not there is skipped: something deleted for good must not
+   * come back because an old Undo was still on screen. Returns the entries it
+   * found, as they were before.
+   */
+  setDeletedAt(ids: string[], deletedAt: string | null): Promise<Entry[]>;
 
   /**
    * Entries carrying EXACTLY this anchor. Not a passage search.
@@ -127,7 +153,12 @@ export interface StorageProvider {
   getDraft(id: string): Promise<EntryDraft | undefined>;
   /** The draft holding unsaved edits to a saved entry, if there is one. */
   getDraftForEntry(entryId: string): Promise<EntryDraft | undefined>;
-  /** All drafts, newest first. */
+  /**
+   * Drafts a reader can be offered, newest first.
+   *
+   * Leaves out unsaved changes to an entry in Recently Deleted; see
+   * `visibleDrafts`. `readJournalSnapshot` returns every draft there is.
+   */
   listDrafts(): Promise<EntryDraft[]>;
   /** Idempotent if absent; an expected snapshot refuses deletion of a newer revision. */
   deleteDraft(id: string, expected?: EntryDraft): Promise<void>;

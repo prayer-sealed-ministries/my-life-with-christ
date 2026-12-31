@@ -102,3 +102,58 @@ test('a reload ends the offer, exactly as it says it will', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   await expect(page.getByText(ENTRY.title)).toHaveCount(0);
 });
+
+/*
+  Recently Deleted: the way back that outlives the tab.
+
+  The unit tests hold the rules. These hold the two things only the running app
+  can show — that a deleted entry is still there after a restart, and that the
+  sweep really runs, on its own, against a real database.
+*/
+test('a deleted entry waits through a restart, and comes back whole', async ({ page }) => {
+  await page.goto(`/#/entry/${ENTRY.id}`);
+  await page.getByRole('button', { name: 'Delete this entry' }).click();
+  await page.getByRole('button', { name: 'Yes, delete it' }).click();
+  await expect(page.getByText('1 entry deleted.')).toBeVisible();
+
+  await page.reload();
+  // Its own address says where it went, and offers nowhere to write.
+  await page.goto(`/#/entry/${ENTRY.id}`);
+  await expect(page.getByText('This entry was deleted.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveCount(0);
+  // Nor does search find it.
+  await page.goto(`/#/search?q=${encodeURIComponent('fictional entry to delete')}`);
+  await page.getByRole('heading', { level: 1, name: 'Search' }).waitFor();
+  // Wait for an answer before believing an absence.
+  await expect(page.getByText(/No |Nothing/).first()).toBeVisible();
+  await expect(page.getByText(ENTRY.title)).toHaveCount(0);
+
+  await openJournal(page);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('link', { name: 'Recently deleted' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Recently deleted' })).toBeVisible();
+  await expect(page.getByText('30 days left')).toBeVisible();
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  // Exact: the announcement that it is back says its name too.
+  await expect(page.getByText(ENTRY.title, { exact: true })).toHaveCount(0);
+
+  await page.goto(`/#/entry/${ENTRY.id}`);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(ENTRY.title);
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue(ENTRY.notes);
+});
+
+test('what has had its thirty days goes when the app is next opened, and nothing else does', async ({ page }) => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  await seedEntries(page, [
+    { ...ENTRY, id: 'fictional-due', title: 'ZZ Due', deletedAt: ago(31) },
+    { ...ENTRY, id: 'fictional-waiting', title: 'ZZ Waiting', deletedAt: ago(29) },
+  ]);
+  await page.goto('/#/recently-deleted');
+  await expect(page.getByText('ZZ Waiting')).toBeVisible();
+  // Seeding reloads the app, so this is the next open. The sweep holds back a
+  // few seconds to stay out of the way of starting up.
+  await expect(page.getByText('ZZ Due')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('ZZ Waiting')).toBeVisible();
+  await openJournal(page);
+  await expect(page.getByText('ZZ Keeper')).toBeVisible();
+});

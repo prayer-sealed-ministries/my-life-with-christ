@@ -111,6 +111,7 @@ describe('what the archive carries', () => {
       exportedAt: '2026-03-01T10:00:00.000Z',
       entries: journal(3),
       drafts: [],
+      recentlyDeleted: [],
     } as unknown as Parameters<typeof buildJourneyJson>[0];
 
     const envelope = buildJourneyJson(context);

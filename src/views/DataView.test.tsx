@@ -44,6 +44,7 @@ const brokenStorage = (): StorageProvider => {
     createEntry: fail,
     updateEntry: fail,
     deleteEntry: fail,
+    setDeletedAt: fail,
     findEntriesForExactAnchor: fail,
     putEntries: fail,
     replaceEntries: fail,
@@ -660,5 +661,44 @@ describe('DataView', () => {
 
     expect(await screen.findAllByText(/holiday\.json could not be read/)).not.toHaveLength(0);
     expect(await db.listEntries()).toHaveLength(1);
+  });
+});
+
+describe('recently deleted entries on this page', () => {
+  const GONE = entry({ id: 'entry-gone', title: 'ZZ Gone', deletedAt: '2026-12-20T09:00:00.000Z' });
+
+  it('says nothing about them when there are none', async () => {
+    await db.putEntries([GRACE]);
+    renderView();
+    expect(await screen.findByText('1 entry in this journal.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Include recently deleted')).not.toBeInTheDocument();
+  });
+
+  it('leaves them out unless ticked, and says how many either way', async () => {
+    await db.putEntries([GRACE, GONE]);
+    renderView();
+    const box = await screen.findByLabelText('Include recently deleted');
+    expect(screen.getByText('1 entry in this journal.')).toBeInTheDocument();
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/1 deleted entry will be left out of the file/)).toBeInTheDocument();
+    fireEvent.click(box);
+    expect(screen.getByText(/1 deleted entry will be in the file, in a separate list/)).toBeInTheDocument();
+  });
+
+  it('hands the choice to the export', async () => {
+    const calls: unknown[] = [];
+    const download = await import('../export/download');
+    vi.spyOn(download, 'exportEverything').mockImplementation(async (options) => {
+      calls.push(options.includeRecentlyDeleted);
+      throw new Error('stop here');
+    });
+    await db.putEntries([GRACE, GONE]);
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Export everything' }));
+    await waitFor(() => expect(calls).toEqual([false]));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export everything' })).toBeEnabled());
+    fireEvent.click(screen.getByLabelText('Include recently deleted'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export everything' }));
+    await waitFor(() => expect(calls).toEqual([false, true]));
   });
 });

@@ -42,9 +42,12 @@ import {
   distinctValues,
   entryToCreate,
   indexed,
+  isDeleted,
   matches,
   DraftConflictError,
   assertEntryPatchCurrent,
+  visibleDrafts,
+  withDeletedAt,
 } from './semantics';
 import { mergeEnvelopeMetadata, type JournalEnvelopeMetadata } from './envelope-metadata';
 import { promotedDraftMetadata } from '../lib/entry-draft';
@@ -602,6 +605,10 @@ export class SqliteStorageProvider implements StorageProvider {
     return rows.map((row) => JSON.parse(row.data) as Entry);
   }
 
+  private async liveEntries(): Promise<Entry[]> {
+    return (await this.allEntries()).filter((entry) => !isDeleted(entry));
+  }
+
   private async allDrafts(): Promise<EntryDraft[]> {
     const rows = await this.select<{ data: string }>(`SELECT data FROM drafts;`);
     return rows.map((row) => JSON.parse(row.data) as EntryDraft);
@@ -687,6 +694,21 @@ export class SqliteStorageProvider implements StorageProvider {
     );
   }
 
+  async setDeletedAt(ids: string[], deletedAt: string | null): Promise<Entry[]> {
+    return this.enqueue(() =>
+      this.inTransaction(async () => {
+        const found: Entry[] = [];
+        for (const id of ids) {
+          const entry = await this.getEntryRaw(id);
+          if (!entry) continue;
+          found.push(entry);
+          await this.writeEntry(withDeletedAt(entry, deletedAt));
+        }
+        return found;
+      }),
+    );
+  }
+
   async findEntriesForExactAnchor(anchor: AnchorLookup): Promise<Entry[]> {
     return this.enqueue(async () => {
       const rows = await this.select<{ data: string }>(
@@ -695,7 +717,11 @@ export class SqliteStorageProvider implements StorageProvider {
           WHERE k.anchor_key = ?;`,
         [anchorLookupKey(anchor)],
       );
-      return rows.map((row) => JSON.parse(row.data) as Entry).sort(byDateDescending);
+      // A key lookup, so it does not pass through `matches` and has to say so.
+      return rows
+        .map((row) => JSON.parse(row.data) as Entry)
+        .filter((entry) => !isDeleted(entry))
+        .sort(byDateDescending);
     });
   }
 
@@ -822,7 +848,15 @@ export class SqliteStorageProvider implements StorageProvider {
   }
 
   async listDrafts(): Promise<EntryDraft[]> {
-    return this.enqueue(async () => (await this.allDrafts()).sort(byRecency));
+    return this.enqueue(async () => {
+      const drafts = await this.allDrafts();
+      const parents: Entry[] = [];
+      for (const { entryId } of drafts) {
+        const parent = entryId === undefined ? undefined : await this.getEntryRaw(entryId);
+        if (parent) parents.push(parent);
+      }
+      return visibleDrafts(drafts, parents).sort(byRecency);
+    });
   }
 
   async deleteDraft(id: string, expected?: EntryDraft): Promise<void> {
@@ -855,14 +889,14 @@ export class SqliteStorageProvider implements StorageProvider {
   }
 
   async listTags(): Promise<string[]> {
-    return this.enqueue(async () => distinctValues(await this.allEntries(), TAGS));
+    return this.enqueue(async () => distinctValues(await this.liveEntries(), TAGS));
   }
 
   async listSpeakers(): Promise<string[]> {
-    return this.enqueue(async () => distinctValues(await this.allEntries(), SPEAKERS));
+    return this.enqueue(async () => distinctValues(await this.liveEntries(), SPEAKERS));
   }
 
   async listPlaces(): Promise<string[]> {
-    return this.enqueue(async () => distinctValues(await this.allEntries(), PLACES));
+    return this.enqueue(async () => distinctValues(await this.liveEntries(), PLACES));
   }
 }

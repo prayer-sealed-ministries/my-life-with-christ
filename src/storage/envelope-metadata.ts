@@ -9,7 +9,14 @@ import { stableJson } from './semantics';
 
 export type JournalEnvelopeMetadata = Record<string, unknown>[];
 
-const CURRENT_FIELDS = new Set(['format', 'version', 'exportedAt', 'filter', 'entries', 'drafts']);
+/*
+ * `recentlyDeleted` belongs here, and leaving it out is not a tidiness problem.
+ * Anything absent from this set is kept as opaque metadata and written into
+ * every later export, so the deleted entries of one imported archive would be
+ * republished for ever — with the option to include them switched off, and
+ * after each of them had been deleted for good.
+ */
+const CURRENT_FIELDS = new Set(['format', 'version', 'exportedAt', 'filter', 'entries', 'drafts', 'recentlyDeleted']);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 

@@ -64,7 +64,7 @@ import {
   type DetailField,
   type RecentDetails,
 } from '../lib/recent-details';
-import { DraftConflictError, newId } from '../storage/semantics';
+import { DraftConflictError, RECENTLY_DELETED_DAYS, isDeleted, newId } from '../storage/semantics';
 import { trackPendingJournalWrite } from '../storage/pending';
 import { refToString, versification } from '../lib/bible';
 import { BOOK_NAMES } from '../lib/canon';
@@ -599,6 +599,8 @@ export default function EntryEditor({
    * against the one being edited now.
    */
   const [missingId, setMissingId] = useState<string | null>(null);
+  /** The same, for an entry that is here but in Recently Deleted. */
+  const [deletedId, setDeletedId] = useState<string | null>(null);
   /** A failed read is not evidence that an entry or draft is absent. */
   const [loadError, setLoadError] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -1137,6 +1139,10 @@ export default function EntryEditor({
           const resumeId = draftParam ?? waitingFor;
           resuming = resumeId ? await storage.getDraft(resumeId) : undefined;
           if (resuming?.entryId) resumedParent = await storage.getEntry(resuming.entryId);
+          // Words written after their entry was deleted belong to a new entry,
+          // the same as words whose entry is gone. Saving them must not depend
+          // on something that is waiting to be swept.
+          if (resumedParent && isDeleted(resumedParent)) resumedParent = undefined;
         } catch (cause) {
           if (!cancelled) {
             setLoadError(
@@ -1192,6 +1198,12 @@ export default function EntryEditor({
         if (cancelled) return;
         if (!entry) {
           setMissingId(entryId);
+          return;
+        }
+        // Reachable by an old link or the Back button. An editor here would
+        // invite somebody to write into an entry with a date to be swept.
+        if (isDeleted(entry)) {
+          setDeletedId(entryId);
           return;
         }
         const saved = formFromEntry(entry);
@@ -1979,18 +1991,15 @@ export default function EntryEditor({
       try {
         await deletingWriter?.settled();
         /*
-          Read it before it goes, so My Journal can offer to put it back.
+          Set aside rather than destroyed, exactly as My Journal's own delete
+          does it: see `Entry.deletedAt`. Remembered as well, so the journal
+          this lands on can offer to put it straight back.
 
-          The same holder the journal's own delete uses, so the two agree
-          about what an undo restores: `putEntries` writes the entry back
-          verbatim — same id, same timestamps, same anchors — and after
-          `deleteEntry` there would be nothing left to read. An entry that
-          cannot be read is still deleted; it simply is not offered back,
-          which is better than a banner promising an undo that is not there.
+          An entry that cannot be read is not deleted. This used to remove it
+          outright, and a read that failed for a moment is no reason to destroy
+          writing that was about to be promised thirty days.
         */
-        const held = await storage.getEntry(entryId).catch(() => undefined);
-        await storage.deleteEntry(entryId);
-        rememberDeleted(held ? [held] : []);
+        rememberDeleted(await storage.setDeletedAt([entryId], new Date().toISOString()));
         touch();
         showNotice('Entry deleted');
         // A later route owns navigation now, even though the earlier confirmed
@@ -2045,6 +2054,25 @@ export default function EntryEditor({
               <Link to={{ name: 'timeline' }} className="underline focus-visible:outline-2">
                 Back to My Journal
               </Link>
+            </p>
+          </EmptyState>
+        </div>
+      </>
+    );
+  }
+
+  if (deletedId !== null && deletedId === entryId) {
+    return (
+      <>
+        <h1 className="font-serif text-2xl font-semibold">{heading}</h1>
+        <div role="status" className="mt-6">
+          <EmptyState title="This entry was deleted.">
+            <p>
+              Every word of it is still here, waiting in{' '}
+              <Link to={{ name: 'recentlyDeleted' }} className="underline focus-visible:outline-2">
+                Recently deleted
+              </Link>
+              . Put it back there to open it again.
             </p>
           </EmptyState>
         </div>
@@ -3677,8 +3705,8 @@ export default function EntryEditor({
           {confirmingDelete ? (
             <div className="mt-2">
               <p className="text-sm text-ink-soft">
-                Delete this entry? It is not in the export unless you have already made one.
-                My Journal will offer to put it back until you reload or close the app.
+                Delete this entry? My Journal will offer to put it back straight away, and it
+                waits in Recently deleted for {RECENTLY_DELETED_DAYS} days.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button

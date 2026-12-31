@@ -1092,6 +1092,125 @@ export const CONTRACT_CASES: ContractCase[] = [
     },
   },
   {
+    group: 'recently deleted',
+    name: 'a deleted entry is in no list, lookup or suggestion unless asked for',
+    run: async (env) => {
+      const storage = await env.fresh();
+      const gone = { ...topicalEntry, id: 'gone', tags: ['bin'], speaker: 'Nobody', place: 'Nowhere' };
+      await storage.putEntries([{ ...topicalEntry, id: 'kept', tags: ['keep'] }, gone]);
+      await storage.setDeletedAt(['gone'], '2026-03-02T09:00:00.000Z');
+
+      assert.equal(await idsFor(storage, {}), ['kept'], 'listEntries');
+      assert.equal(await idsFor(storage, { topics: ['grief'] }), ['kept'], 'a narrowed list');
+      assert.equal(await idsFor(storage, { text: 'Nobody' }), [], 'a text query');
+      assert.equal(
+        (await storage.listEntriesChronological()).map((e) => e.id), ['kept'], 'listEntriesChronological',
+      );
+      assert.equal(
+        (await storage.findEntriesForExactAnchor({ kind: 'topic', topicId: 'grief' })).map((e) => e.id),
+        ['kept'],
+        'an exact anchor lookup, which does not pass through the shared predicate',
+      );
+      assert.equal(await storage.listTags(), ['keep'], 'tags');
+      assert.equal(await storage.listSpeakers(), [], 'speakers');
+      assert.equal(await storage.listPlaces(), [], 'places');
+
+      assert.equal(await idsFor(storage, { deleted: 'only' }), ['gone'], 'asked for alone');
+      assert.equal(await idsFor(storage, { deleted: 'include' }), ['gone', 'kept'], 'asked for together');
+      assert.is((await storage.readJournalSnapshot()).entries.length, 2, 'the snapshot holds everything');
+    },
+  },
+  {
+    group: 'recently deleted',
+    name: 'deleting and restoring changes that one field and nothing else',
+    run: async (env) => {
+      const storage = await env.fresh();
+      const original = { ...scriptureEntry, _unmigrated: { future: 'kept' } };
+      await storage.putEntries([original]);
+
+      const before = await storage.setDeletedAt([original.id], '2026-03-02T09:00:00.000Z');
+      assert.equal(before, [original], 'it returns the entry as it was');
+      assert.equal(
+        await storage.getEntry(original.id),
+        { ...original, deletedAt: '2026-03-02T09:00:00.000Z' },
+        'only deletedAt was added, and updatedAt did not move',
+      );
+
+      await storage.setDeletedAt([original.id], null);
+      assert.equal(await storage.getEntry(original.id), original, 'a restore is exact');
+      assert.equal(
+        (await storage.findEntriesForExactAnchor({ kind: 'outline', outlineEntryId: 'romans-8-28' })).map((e) => e.id),
+        [original.id],
+        'and it is findable by its anchor again',
+      );
+    },
+  },
+  {
+    group: 'recently deleted',
+    name: 'a late restore never replaces words saved since',
+    run: async (env) => {
+      const storage = await env.fresh();
+      const saved = await storage.createEntry({ title: 'Sunday', notes: 'First words.' });
+      await storage.setDeletedAt([saved.id], '2026-03-02T09:00:00.000Z');
+      await storage.setDeletedAt([saved.id], null);
+      await storage.updateEntry(saved.id, { notes: 'Better words.' });
+
+      // An Undo still on screen from before any of that.
+      await storage.setDeletedAt([saved.id], null);
+      assert.is((await storage.getEntry(saved.id))?.notes, 'Better words.', 'the newer words survived');
+    },
+  },
+  {
+    group: 'recently deleted',
+    name: 'an entry deleted for good does not come back',
+    run: async (env) => {
+      const storage = await env.fresh();
+      await storage.putEntries([entry({ id: 'a' }), entry({ id: 'b' })]);
+      await storage.setDeletedAt(['a', 'b'], '2026-03-02T09:00:00.000Z');
+      await storage.deleteEntry('a');
+
+      const found = await storage.setDeletedAt(['a', 'b'], null);
+      assert.equal(found.map((e) => e.id), ['b'], 'only what was still there');
+      assert.undefined(await storage.getEntry('a'), 'the destroyed entry stayed destroyed');
+      assert.equal(await idsFor(storage, {}), ['b'], 'the other came back');
+    },
+  },
+  {
+    group: 'recently deleted',
+    name: 'saving an entry takes it out of the bin rather than writing into it',
+    run: async (env) => {
+      const storage = await env.fresh();
+      const saved = await storage.createEntry({ title: 'Open in two tabs', notes: 'Old.' });
+      await storage.setDeletedAt([saved.id], '2026-03-02T09:00:00.000Z');
+
+      const kept = await storage.updateEntry(saved.id, { notes: 'New words.' }, { expectedEntry: saved });
+      assert.undefined(kept.deletedAt, 'the save left it marked as deleted');
+      assert.equal(await idsFor(storage, {}), [saved.id], 'the saved words are in the journal');
+    },
+  },
+  {
+    group: 'recently deleted',
+    name: 'unsaved changes are hidden with their entry, and come back with it',
+    run: async (env) => {
+      const storage = await env.fresh();
+      await storage.putEntries([entry({ id: 'gone' })]);
+      await storage.putDraft(draft({ id: 'd-before', entryId: 'gone', updatedAt: '2026-03-01T09:00:00.000Z' }));
+      await storage.putDraft(draft({ id: 'd-loose', updatedAt: '2026-03-01T08:00:00.000Z' }));
+      await storage.setDeletedAt(['gone'], '2026-03-02T09:00:00.000Z');
+      await storage.putDraft(draft({ id: 'd-after', entryId: 'gone', updatedAt: '2026-03-03T09:00:00.000Z' }));
+
+      assert.equal(
+        (await storage.listDrafts()).map((d) => d.id),
+        ['d-after', 'd-loose'],
+        'words written after the deletion were never deleted',
+      );
+      assert.is((await storage.readJournalSnapshot()).drafts.length, 3, 'nothing was destroyed');
+
+      await storage.setDeletedAt(['gone'], null);
+      assert.is((await storage.listDrafts()).length, 3, 'restoring the entry restores its draft');
+    },
+  },
+  {
     group: 'recovery drafts',
     name: 'clearing entries leaves drafts alone',
     run: async (env) => {

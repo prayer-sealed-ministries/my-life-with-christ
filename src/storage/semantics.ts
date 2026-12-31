@@ -23,7 +23,7 @@
  * carry a native plugin.
  */
 
-import type { Entry, EntryKind } from '../types';
+import type { Entry, EntryDraft, EntryKind } from '../types';
 import type { AnchorLookup, EntryQuery } from './StorageProvider';
 
 /** Stable id. Uses crypto.randomUUID where available. */
@@ -136,9 +136,89 @@ export const indexed = (entry: Entry): IndexedEntry => ({
   searchText: searchableText(entry),
 });
 
+/** How many days an entry waits in Recently Deleted before it is swept. */
+export const RECENTLY_DELETED_DAYS = 30;
+
+/** Is this entry in Recently Deleted? */
+export const isDeleted = (entry: Entry): boolean => typeof entry.deletedAt === 'string' && entry.deletedAt !== '';
+
+/**
+ * Days left before an entry is swept, rounded up, never below zero.
+ *
+ * Rounded UP so that zero means the time is up and nothing else does. The
+ * sweep asks this same function, so an entry can never go while the screen
+ * still says a day is left. A date that cannot be read counts as the full
+ * term rather than as expired: a corrupt timestamp must not be a reason to
+ * destroy writing.
+ */
+export function daysLeftBeforeSweep(entry: Entry, now: Date): number {
+  const deleted = entry.deletedAt ? Date.parse(entry.deletedAt) : NaN;
+  if (!Number.isFinite(deleted)) return RECENTLY_DELETED_DAYS;
+  const elapsedDays = (now.getTime() - deleted) / 86_400_000;
+  return Math.max(0, Math.ceil(RECENTLY_DELETED_DAYS - elapsedDays));
+}
+
+/**
+ * Which entries the sweep may destroy.
+ *
+ * A pure predicate, separately testable, because this is the one place in the
+ * product that deletes writing nobody asked about at that moment. Anything
+ * whose date cannot be read is left alone for ever rather than swept on a
+ * guess.
+ */
+export function sweptByNow(entries: Entry[], now: Date): Entry[] {
+  return entries.filter((entry) => isDeleted(entry) && daysLeftBeforeSweep(entry, now) <= 0);
+}
+
+/**
+ * The same entry, in or out of Recently Deleted, with nothing else changed.
+ *
+ * `updatedAt` is deliberately left alone. Deleting is not an edit, and a
+ * restore has to give back the entry that was there rather than one that
+ * claims to have been rewritten on the day somebody changed their mind.
+ */
+export function withDeletedAt(entry: Entry, deletedAt: string | null): Entry {
+  const { deletedAt: _previous, ...live } = entry;
+  return deletedAt === null ? live : { ...live, deletedAt };
+}
+
+/**
+ * The drafts a reader should be shown, given what is in Recently Deleted.
+ *
+ * Unsaved changes to a deleted entry are deleted with it: offering them under
+ * "Continue" would put the deleted words back on the front page. They are not
+ * destroyed — restoring the entry brings them back, and they go for good only
+ * when it does.
+ *
+ * Unless they were written AFTER the deletion. That happens with the same
+ * entry open in two tabs, and those words were never part of what anybody
+ * decided to delete, so they stay in view.
+ */
+export function visibleDrafts(drafts: EntryDraft[], entries: Entry[]): EntryDraft[] {
+  const deleted = new Map(entries.filter(isDeleted).map((entry) => [entry.id, entry.deletedAt!]));
+  if (deleted.size === 0) return drafts;
+  return drafts.filter((draft) => {
+    const deletedAt = draft.entryId === undefined ? undefined : deleted.get(draft.entryId);
+    return deletedAt === undefined || draft.updatedAt > deletedAt;
+  });
+}
+
 /** Does a stored entry satisfy a query? */
 export function matches(row: IndexedEntry, query: EntryQuery): boolean {
   const { entry } = row;
+
+  /*
+    Recently Deleted is invisible unless it is asked for by name.
+
+    Here rather than in each caller, because "each caller" is the journal, the
+    search, every topic page, every book and passage count, the export, the
+    book, the CSV and the notes files — and one of them forgetting would show
+    somebody an entry they had deleted. Both providers share this function, so
+    neither can disagree about it either.
+  */
+  const wanted = query.deleted ?? 'exclude';
+  if (wanted === 'exclude' && isDeleted(entry)) return false;
+  if (wanted === 'only' && !isDeleted(entry)) return false;
 
   if (query.text) {
     const needle = query.text.trim().normalize('NFC').toLowerCase();
@@ -204,16 +284,21 @@ export function entryToCreate(input: Partial<Entry>, now = new Date()): Entry {
  *
  * A patch that could move `id` or `createdAt` would let an ordinary edit orphan
  * an entry, so both providers drop them rather than trusting callers.
+ *
+ * Saving also takes an entry OUT of Recently Deleted. It can only happen with
+ * the entry open in two places — deleted in one, saved in the other — and
+ * without this the save would report success, put somebody's new words in a
+ * bin, and have them swept a month later. A save is a decision to keep.
  */
 export function applyPatch(existing: Entry, patch: Partial<Entry>, now = new Date()): Entry {
-  const { id: _id, createdAt: _createdAt, ...safe } = patch;
+  const { id: _id, createdAt: _createdAt, deletedAt: _deletedAt, ...safe } = patch;
   const previous = Date.parse(existing.updatedAt);
   const requested = now.getTime();
   // Keep edit ordering monotonic even when the device clock moves backward.
   const timestamp = Number.isFinite(previous)
     ? new Date(Math.max(requested, previous + 1)).toISOString()
     : now.toISOString();
-  return { ...existing, ...safe, updatedAt: timestamp };
+  return { ...withDeletedAt(existing, null), ...safe, updatedAt: timestamp };
 }
 
 /** Canonical comparison independent of object-key and collection ordering. */

@@ -23,6 +23,19 @@ export interface ExportContext {
    * check. Only the canonical JSON carries these, and it labels them.
    */
   drafts: EntryDraft[];
+  /**
+   * Recently Deleted entries this archive carries, if it was asked to.
+   *
+   * Empty by default, and empty on every filtered export. Read by exactly two
+   * things: the canonical JSON, which writes them under their own key, and the
+   * README, which says they are there. No generator that renders the journal —
+   * the book, the CSV, the notes, the indexes — reads this, which is what
+   * makes "deleted writing is never shown as live" a fact about the shape of
+   * the archive rather than a rule each generator has to remember.
+   */
+  recentlyDeleted: Entry[];
+  /** How many were in Recently Deleted and left out. Zero when they are carried. */
+  recentlyDeletedOmitted: number;
   envelopeMetadata?: JournalEnvelopeMetadata;
   /** Present only when something was filtered out. */
   filter?: ExportFilter;

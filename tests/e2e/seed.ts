@@ -268,7 +268,7 @@ export async function forceTheme(page: Page, theme: 'light' | 'dark'): Promise<v
  * them or exporting them see exactly what they always saw.
  */
 export function seedWithProvidedNotes(): Entry[] {
-  return SEED_ENTRIES.map((entry, index) =>
+  const live = SEED_ENTRIES.map((entry, index) =>
     index === 0
       ? {
           ...entry,
@@ -283,6 +283,11 @@ export function seedWithProvidedNotes(): Entry[] {
         }
       : entry,
   );
+  // One entry in Recently Deleted, so that screen is measured with something
+  // on it. Dated from today: a fixed date would be swept a month from now, and
+  // the sweeps would go on passing over an empty page.
+  const deletedAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  return [...live, { ...SEED_ENTRIES[1], id: 'seed-deleted', title: 'A deleted entry', deletedAt }];
 }
 
 export async function seedEntries(page: Page, entries: Entry[] = SEED_ENTRIES): Promise<void> {

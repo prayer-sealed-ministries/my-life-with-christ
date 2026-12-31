@@ -224,6 +224,9 @@ function Report({ report, fileName }: { report: BackupReport; fileName: string }
             />
             <Fact label="Entries" value={String(report.entryCount)} />
             <Fact label="Unfinished drafts" value={String(report.draftCount)} />
+            {report.recentlyDeletedCount > 0 ? (
+              <Fact label="Recently deleted" value={String(report.recentlyDeletedCount)} />
+            ) : null}
             {report.earliest ? (
               <Fact
                 label="Covering"

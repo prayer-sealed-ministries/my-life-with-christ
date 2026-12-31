@@ -218,11 +218,11 @@ describe('when storage refuses', () => {
     mount();
     await screen.findByText('ZZ One');
 
-    // The read is what an undo depends on, so a failure there must stop the
-    // delete rather than proceed without a way back.
-    const original = db.getEntry.bind(db);
-    db.getEntry = async () => {
-      throw new Error('fictional read failure');
+    // One transaction reads and marks them, so a failure anywhere in it must
+    // leave every ticked entry live rather than some of them.
+    const original = db.setDeletedAt.bind(db);
+    db.setDeletedAt = async () => {
+      throw new Error('fictional storage failure');
     };
 
     startSelecting();
@@ -231,7 +231,7 @@ describe('when storage refuses', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Yes, delete' }));
 
     await screen.findByText('Nothing was deleted. Your journal is unchanged.');
-    db.getEntry = original;
+    db.setDeletedAt = original;
     expect(await db.listEntries()).toHaveLength(made.length);
   });
 });

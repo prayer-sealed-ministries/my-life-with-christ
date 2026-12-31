@@ -62,6 +62,8 @@ const entry = (overrides: Partial<Entry> = {}): Entry => ({
 const context = (entries: Entry[]): ExportContext => ({
   entries,
   drafts: [],
+  recentlyDeleted: [],
+  recentlyDeletedOmitted: 0,
   excludedCount: 0,
   exportedAt: '2026-09-21T09:00:00.000Z',
   profile: 'refs-only',

@@ -40,6 +40,7 @@ import {
   takeDeleted,
 } from '../lib/recently-deleted';
 import { markdownToPlainText } from '../lib/markdown';
+import { RECENTLY_DELETED_DAYS } from '../storage/semantics';
 import { CONTROL } from '../components/styles';
 import type { Entry, EntryDraft } from '../types';
 
@@ -454,30 +455,24 @@ export default function TimelineView() {
   };
 
   /*
-    Read first, then delete.
+    Set aside, not destroyed.
 
-    The entries are read back before they go, because an undo has to restore
-    what was there — the same id, the same timestamps, the same anchors — and
-    after `deleteEntry` there is nothing left to read. `putEntries` writes them
-    verbatim, so Undo restores the entry rather than a copy of it.
+    Deleting puts an entry in Recently Deleted: the words, the id, the
+    timestamps and the anchors all stay exactly as they were, and `deletedAt`
+    is the only thing that changes. Undo stays what it was, an immediate way
+    back that needs no screen, and it clears that same field.
 
-    Anything that cannot be read is not deleted. Deleting an entry that could
-    not be held would be a delete with no undo, offered under a banner that
-    says there is one.
+    All of the ticked entries or none of them. `setDeletedAt` is one
+    transaction, so anything that cannot be read stops the whole delete: a
+    delete with no undo, offered under a banner promising one, is worse than a
+    delete that did not happen.
   */
   const deleteSelected = async () => {
     if (deleting) return;
     setDeleting(true);
     setFailure('');
     try {
-      const ids = [...selected];
-      const held: Entry[] = [];
-      for (const id of ids) {
-        const entry = await storage.getEntry(id);
-        if (entry) held.push(entry);
-      }
-      for (const entry of held) await storage.deleteEntry(entry.id);
-      rememberDeleted(held);
+      rememberDeleted(await storage.setDeletedAt([...selected], new Date().toISOString()));
       setUndoable(peekDeleted());
       stopSelecting();
       touch();
@@ -493,7 +488,7 @@ export default function TimelineView() {
     setUndoable(null);
     if (!batch) return;
     try {
-      await storage.putEntries(batch.entries);
+      await storage.setDeletedAt(batch.entries.map((entry) => entry.id), null);
       touch();
     } catch {
       // Put it back on offer rather than swallowing it: the entries are still
@@ -560,7 +555,12 @@ export default function TimelineView() {
           <p className="text-sm text-ink">
             {deletedMessage(undoable.entries.length)}{' '}
             <span className="text-ink-soft">
-              Undo is available until you reload or close the app.
+              Undo is available until you reload or close the app. After that,{' '}
+              {undoable.entries.length === 1 ? 'it waits' : 'they wait'} in{' '}
+              <Link to={{ name: 'recentlyDeleted' }} className="underline focus-visible:outline-2">
+                Recently deleted
+              </Link>{' '}
+              for {RECENTLY_DELETED_DAYS} days.
             </span>
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -799,6 +799,12 @@ export default function TimelineView() {
                   >
                     Select entries
                   </Button>
+                  <Link
+                    to={{ name: 'recentlyDeleted' }}
+                    className={`${LINK_BUTTON} w-full justify-start text-ink-soft hover:bg-raised hover:text-ink`}
+                  >
+                    Recently deleted
+                  </Link>
                 </div>
               ) : null}
             </div>
@@ -873,6 +879,18 @@ export default function TimelineView() {
                 className="underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Import them from a document
+              </Link>
+              .
+            </p>
+            {/* Deleting the last entry empties the page and takes the ⋯ menu
+                with it, so the way back has to be here too. */}
+            <p className="mt-2">
+              Deleted something you want back? Look in{' '}
+              <Link
+                to={{ name: 'recentlyDeleted' }}
+                className="underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                Recently deleted
               </Link>
               .
             </p>

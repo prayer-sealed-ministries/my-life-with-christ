@@ -27,7 +27,7 @@
 
 import type { Entry, EntryDraft, ImportMode, ImportPreview, JourneyExport } from '../types';
 import type { StorageProvider } from '../storage/StorageProvider';
-import { stableJson } from '../storage/semantics';
+import { RECENTLY_DELETED_DAYS, isDeleted, stableJson, withDeletedAt } from '../storage/semantics';
 import { importEnvelopeMetadata, mergeEnvelopeMetadata, type JournalEnvelopeMetadata } from '../storage/envelope-metadata';
 import { JournalChangedError } from '../storage/journal';
 import { migrateExport, type MigrationContext, type MigrationResult } from './migrate';
@@ -72,6 +72,42 @@ export class ArchiveIntegrityError extends Error {
 
 const messageOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
+
+/**
+ * Everything the file is asking this device to hold, live and deleted alike.
+ *
+ * The two lists are kept apart everywhere a COUNT or a description is shown,
+ * and joined for everything that decides what is written: conflict detection,
+ * id remapping, deduplication. Writing the deleted ones through a second,
+ * parallel pipeline would mean two implementations of "the same entry arrived
+ * twice", and the day they disagreed somebody would lose an entry.
+ *
+ * It is safe to join them because every one of them carries `deletedAt`, and
+ * the shared storage predicate hides any entry that does from the journal, the
+ * search, the counts, the topics, the Bible pages and the book. An entry does
+ * not become live by being written next to live ones.
+ */
+const incomingEntries = (incoming: ParsedImport): Entry[] =>
+  incoming.recentlyDeleted.length > 0
+    ? [...incoming.entries, ...incoming.recentlyDeleted]
+    : incoming.entries;
+
+/**
+ * Two copies of one entry that differ only in whether it is deleted.
+ *
+ * Not a conflict: every word is the same on both sides, and keeping both would
+ * hand somebody a duplicate of their own entry. So live wins, in both
+ * directions. An entry deleted here and live in the file comes back, which is
+ * what restoring a backup has always done; an entry live here and deleted in
+ * the file stays, because an import never takes writing away.
+ *
+ * Any other difference is a real one, and both versions are kept.
+ */
+function deletedApart(current: Entry, arriving: Entry): 'comes-back' | 'stays' | null {
+  if (current.deletedAt === arriving.deletedAt) return null;
+  if (!sameEntryContent(withDeletedAt(current, null), withDeletedAt(arriving, null))) return null;
+  return isDeleted(current) && !isDeleted(arriving) ? 'comes-back' : 'stays';
+}
 
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 
@@ -193,19 +229,25 @@ export function previewImport(
   existingDrafts: EntryDraft[] = [],
 ): ImportPreview {
   const mine = new Map(existing.map((entry) => [entry.id, entry]));
+  const arriving = incomingEntries(incoming);
 
   let newEntries = 0;
   let updated = 0;
   let unchanged = 0;
   const conflicts: ImportPreview['conflicts'] = [];
 
-  for (const entry of incoming.entries) {
+  for (const entry of arriving) {
     const current = mine.get(entry.id);
     if (!current) {
       newEntries += 1;
       continue;
     }
-    if (sameEntryContent(current, entry) || (mode === 'merge' && existingConflictCopy(entry, existing))) {
+    const apart = mode === 'merge' ? deletedApart(current, entry) : null;
+    if (apart === 'comes-back') {
+      newEntries += 1;
+      continue;
+    }
+    if (apart || sameEntryContent(current, entry) || (mode === 'merge' && existingConflictCopy(entry, existing))) {
       unchanged += 1;
       continue;
     }
@@ -220,23 +262,34 @@ export function previewImport(
   }
 
   const warnings = [...incoming.warnings];
+  const existingRecentlyDeleted = existing.filter(isDeleted).length;
+  const existingLive = existing.length - existingRecentlyDeleted;
   if (mode === 'replace') {
     warnings.unshift(
-      `Replace mode will delete all ${existing.length} existing ${existing.length === 1 ? 'entry' : 'entries'} and ${existingDrafts.length} unfinished ${existingDrafts.length === 1 ? 'draft' : 'drafts'}, including journal-level metadata, before importing.`,
+      `Replace mode will delete all ${existingLive} existing ${existingLive === 1 ? 'entry' : 'entries'}${existingRecentlyDeleted > 0 ? `, ${existingRecentlyDeleted} recently deleted,` : ''} and ${existingDrafts.length} unfinished ${existingDrafts.length === 1 ? 'draft' : 'drafts'}, including journal-level metadata, before importing.`,
     );
   }
   if (incoming.filter) {
     warnings.push('This archive was a partial export — it does not contain the whole journal.');
   }
+  if (incoming.recentlyDeleted.length > 0) {
+    // Said before anything is written, because it is the one thing about this
+    // file somebody might not expect: entries that will arrive already deleted.
+    warnings.push(
+      `${incoming.recentlyDeleted.length} ${incoming.recentlyDeleted.length === 1 ? 'entry was' : 'entries were'} in Recently Deleted when this backup was made. They come back as deleted, under "Recently deleted", for what is left of their ${RECENTLY_DELETED_DAYS} days, and will not appear in your journal.`,
+    );
+  }
 
   const danglingAnchors = isAnchorResolvable
-    ? incoming.entries.filter((entry) => !isAnchorResolvable(entry)).length
+    ? arriving.filter((entry) => !isAnchorResolvable(entry)).length
     : 0;
 
   return {
     mode,
     incoming: incoming.entries.length,
-    existing: existing.length,
+    incomingRecentlyDeleted: incoming.recentlyDeleted.length,
+    existing: existingLive,
+    existingRecentlyDeleted,
     existingDrafts: existingDrafts.length,
     newEntries,
     updated,
@@ -249,7 +302,10 @@ export function previewImport(
 }
 
 export interface ImportResult {
+  /** Live entries written. Deleted ones are counted separately, never here. */
   imported: number;
+  /** Entries written straight into Recently Deleted, still deleted. */
+  recentlyDeletedImported: number;
   draftsImported: number;
   conflictsPreserved: number;
   entriesSkipped: number;
@@ -274,14 +330,16 @@ export async function applyImport(
     throw new JournalChangedError();
   }
   const preview = previewImport(incoming, before.entries, mode, undefined, before.drafts);
+  const arriving = incomingEntries(incoming);
 
   if (mode === 'replace') {
     if (incoming.filter) {
       throw new Error('A partial export cannot replace a whole journal. Choose Merge instead.');
     }
-    await storage.replaceJournal(incoming.entries, incoming.drafts, before.token, incoming.envelopeMetadata ?? []);
+    await storage.replaceJournal(arriving, incoming.drafts, before.token, incoming.envelopeMetadata ?? []);
     return {
       imported: incoming.entries.length,
+      recentlyDeletedImported: incoming.recentlyDeleted.length,
       draftsImported: incoming.drafts.length,
       conflictsPreserved: 0,
       entriesSkipped: 0,
@@ -299,17 +357,19 @@ export async function applyImport(
   const existingDrafts = before.drafts;
   const mine = new Map(existing.map((entry) => [entry.id, entry]));
   const toWrite: Entry[] = [];
-  const incomingEntryIds = new Set(incoming.entries.map((entry) => entry.id));
+  const incomingEntryIds = new Set(arriving.map((entry) => entry.id));
   const remappedEntryIds = new Map<string, string>();
   let conflictsPreserved = 0;
 
-  for (const entry of incoming.entries) {
+  for (const entry of arriving) {
     const current = mine.get(entry.id);
     if (!current) {
       toWrite.push(entry);
       continue;
     }
-    if (sameEntryContent(current, entry)) continue;
+    const apart = deletedApart(current, entry);
+    if (apart === 'comes-back') toWrite.push(entry);
+    if (apart || sameEntryContent(current, entry)) continue;
 
     const preserved = existingConflictCopy(entry, existing);
     if (preserved) {
@@ -348,15 +408,18 @@ export async function applyImport(
     }
   }
 
+  // An entry that comes back replaces its deleted self rather than joining it.
+  const written = new Set(toWrite.map((entry) => entry.id));
   await storage.replaceJournal(
-    [...existing, ...toWrite], [...existingDrafts, ...mergedDrafts], before.token,
+    [...existing.filter((entry) => !written.has(entry.id)), ...toWrite], [...existingDrafts, ...mergedDrafts], before.token,
     mergeEnvelopeMetadata(before.envelopeMetadata ?? [], incoming.envelopeMetadata ?? []),
   );
   return {
-    imported: toWrite.length,
+    imported: toWrite.length - toWrite.filter(isDeleted).length,
+    recentlyDeletedImported: toWrite.filter(isDeleted).length,
     draftsImported: mergedDrafts.length,
     conflictsPreserved,
-    entriesSkipped: incoming.entries.length - toWrite.length,
+    entriesSkipped: arriving.length - toWrite.length,
     draftsSkipped: incoming.drafts.length - mergedDrafts.length,
     draftConflictsPreserved,
     replaced: false,

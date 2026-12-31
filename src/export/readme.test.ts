@@ -67,6 +67,8 @@ function makeCtx(overrides: Partial<ExportContext> = {}): ExportContext {
   return {
     entries,
     drafts: [],
+    recentlyDeleted: [],
+    recentlyDeletedOmitted: 0,
     excludedCount: 0,
     exportedAt: '2026-09-13T14:02:11.000Z',
     profile: 'public',
@@ -544,6 +546,11 @@ function eachProperty(node: unknown, visit: (name: string, schema: Node) => void
 
 /** Every field of Entry populated, so the schema can be checked against it. */
 const FULL_ENTRY: Entry = {
+  // Present on an entry in Recently Deleted and absent on every live one. In
+  // the fixture because the mirror test below is the only thing that notices a
+  // field the Entry type has and the schema does not, and a schema that cannot
+  // describe a deleted entry cannot describe the archive that carries one.
+  deletedAt: '2026-12-20T09:30:00.000Z',
   id: 'e1',
   kind: 'reflection',
   title: 'Title',
@@ -664,6 +671,8 @@ describe('renderSchema', () => {
       'prayer',
       'source',
       'sourceMaterial',
+      // Absent means live, which is what nearly every entry ever written says.
+      'deletedAt',
       '_unmigrated',
     ];
     expect([...(entry.required as string[])].sort()).toEqual(
