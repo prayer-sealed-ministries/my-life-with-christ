@@ -40,7 +40,11 @@ The probe was removed and the clean build reinstalled and confirmed running.
 | The app adds no encryption of its own | `src/storage/sqlite.ts` opens the database `no-encryption`, `encrypted: false`. SQLCipher is linked and unused, by the owner's decision |
 | Scans use the stricter protection | `ios/App/App/ScanNotesPlugin.swift:295` writes with `.completeFileProtection` |
 | Stale scans are swept | `ScanNotesPlugin.cleanupStale`, called once at launch |
-| App Lock is Android only | `src/platform/native.ts` hands iOS `webAppLock`, which reports `supported: false`; the Android side is `AppLockPlugin.java` and `AppLockStore.java` |
+| App Lock is on both native editions, and on neither web one | `src/platform/native.ts` hands Android and iOS `nativeAppLock` and everything else `webAppLock`, which reports `supported: false`. Android: `AppLockPlugin.java`, `AppLockStore.java`. iPhone: `AppLockPlugin.swift`, `AppLockStore.swift` |
+| The PIN is never stored, only a check value | `AppLockStore.swift` stores a random salt and HMAC-SHA256(key, salt ‖ pin) in the Keychain as `WhenUnlockedThisDeviceOnly`; `AppLockStore.java` does the same under a non-exportable Keystore key. Neither can produce a PIN |
+| No number of wrong guesses erases anything | Nothing in either plugin deletes an entry. `verifyPin` records a failure and the wait is decided by `src/app/lock-policy.ts`; the only destructive method is `disable`, which clears the lock and not the journal |
+| A forgotten PIN has a way back | `authenticateDeviceCredential` grants a single, 60-second right to set a new PIN, and only after the device's own owner check. On iPhone `setPin` refuses to switch App Lock on at all when the phone has no passcode, so the way back always exists |
+| The journal is kept out of the app switcher | `setRecentsPrivacy` — on iPhone an opaque cover added on `willResignActive` (`RecentsPrivacy` in `AppLockPlugin.swift`), on Android `setRecentsScreenshotEnabled(false)` or `FLAG_SECURE` |
 | Camera only for scanning | `NSCameraUsageDescription` is the only usage description in `Info.plist` |
 | Recognition happens on the device | Apple Vision `VNRecognizeTextRequest`; ML Kit's bundled Latin model. No cloud recognition anywhere |
 | Reflections and prayers are never shared implicitly | `ShareScope` defaults both to `false`; `tests/e2e/share-entry.spec.ts` — "notes and reflection go, the prayer stays behind" |

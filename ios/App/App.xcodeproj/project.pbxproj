@@ -13,6 +13,8 @@
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		AA11SCAN0002AAAA0000002 /* ScanNotesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11SCAN0001AAAA0000001 /* ScanNotesPlugin.swift */; };
+		AA11LOCK0004AAAA0000004 /* AppLockStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11LOCK0003AAAA0000003 /* AppLockStore.swift */; };
+		AA11LOCK0002AAAA0000002 /* AppLockPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11LOCK0001AAAA0000001 /* AppLockPlugin.swift */; };
 		A1B2C3D400010000000000E1 /* JourneyDocumentsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400020000000000E2 /* JourneyDocumentsPlugin.swift */; };
 		A1B2C3D400030000000000E3 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400040000000000E4 /* ViewController.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -30,6 +32,8 @@
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AA11SCAN0001AAAA0000001 /* ScanNotesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanNotesPlugin.swift; sourceTree = "<group>"; };
+		AA11LOCK0003AAAA0000003 /* AppLockStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockStore.swift; sourceTree = "<group>"; };
+		AA11LOCK0001AAAA0000001 /* AppLockPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D400020000000000E2 /* JourneyDocumentsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyDocumentsPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D400040000000000E4 /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
@@ -90,6 +94,8 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				AA11SCAN0001AAAA0000001 /* ScanNotesPlugin.swift */,
+				AA11LOCK0003AAAA0000003 /* AppLockStore.swift */,
+				AA11LOCK0001AAAA0000001 /* AppLockPlugin.swift */,
 				A1B2C3D400020000000000E2 /* JourneyDocumentsPlugin.swift */,
 				A1B2C3D400040000000000E4 /* ViewController.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -237,6 +243,8 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				AA11SCAN0002AAAA0000002 /* ScanNotesPlugin.swift in Sources */,
+				AA11LOCK0004AAAA0000004 /* AppLockStore.swift in Sources */,
+				AA11LOCK0002AAAA0000002 /* AppLockPlugin.swift in Sources */,
 				A1B2C3D400010000000000E1 /* JourneyDocumentsPlugin.swift in Sources */,
 				A1B2C3D400030000000000E3 /* ViewController.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,

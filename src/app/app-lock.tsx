@@ -69,6 +69,7 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
   const [enabled, setEnabled] = useState(false);
   const [timeoutMs, setTimeoutMs] = useState(0);
   const [recoveryAvailable, setRecoveryAvailable] = useState(false);
+  const [deviceOwnerName, setDeviceOwnerName] = useState<string | null>(null);
   const [failures, setFailures] = useState(0);
   const [penaltyMs, setPenaltyMs] = useState(0);
 
@@ -90,6 +91,7 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
       setEnabled(state.enabled);
       setTimeoutMs(normalised);
       setRecoveryAvailable(state.recoveryAvailable);
+      setDeviceOwnerName(state.deviceOwnerName);
       setFailures(state.failures);
       lastFailureAt.current = state.lastFailureAt;
       timeoutRef.current = normalised;
@@ -147,6 +149,7 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
             failures: 0,
             lastFailureAt: null,
             recoveryAvailable: false,
+            deviceOwnerName: null,
             now: { elapsedMs: 0, bootId: '' },
           },
           'unlocked',
@@ -242,6 +245,25 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
     [appLock],
   );
 
+  /**
+   * Unlock by the device's own owner check.
+   *
+   * The proof is conducted natively and nothing here can forge it: this only
+   * acts on the answer. A success clears the attempt penalty for the same
+   * reason a correct PIN does — the person has proved who they are, and
+   * leaving them to wait out a stranger's wrong guesses would punish the
+   * owner for being guessed at.
+   */
+  const unlockByDeviceOwner = useCallback(async () => {
+    const ok = await appLock.unlockWithDeviceOwner();
+    if (!ok) return false;
+    backgroundedAt.current = null;
+    setPhase('unlocked');
+    const state = await appLock.getState().catch(() => null);
+    if (state) applyState(state, 'unlocked');
+    return true;
+  }, [appLock, applyState]);
+
   const lockNow = useCallback(() => setPhase('locked'), []);
 
   const value = useMemo<AppLockContextValue>(
@@ -252,9 +274,11 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
       enabled,
       timeoutMs,
       recoveryAvailable,
+      deviceOwnerName,
       penaltyMs,
       failures,
       unlock,
+      unlockByDeviceOwner,
       refresh,
       lockNow,
     }),
@@ -265,9 +289,11 @@ export function AppLockProvider({ children, lock, appState }: AppLockProviderPro
       enabled,
       timeoutMs,
       recoveryAvailable,
+      deviceOwnerName,
       penaltyMs,
       failures,
       unlock,
+      unlockByDeviceOwner,
       refresh,
       lockNow,
     ],

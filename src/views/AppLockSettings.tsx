@@ -48,7 +48,7 @@ export default function AppLockSettings() {
   // The whole section, absent — on an edition that cannot enforce a lock, and
   // anywhere the provider is not above this. See the note above.
   if (!lock || !lock.supported) return null;
-  const { enabled, timeoutMs, recoveryAvailable, refresh } = lock;
+  const { enabled, timeoutMs, recoveryAvailable, deviceOwnerName, refresh } = lock;
 
   const reset = () => {
     setPin('');
@@ -157,16 +157,19 @@ export default function AppLockSettings() {
         <div className="space-y-1">
           <h3 className="font-medium">App Lock</h3>
           <p className="measure text-sm leading-relaxed text-ink-soft">
-            Require a PIN to open My Life With Christ.
+            {deviceOwnerName
+              ? `Open My Life With Christ with ${deviceOwnerName}, or with a PIN.`
+              : 'Require a PIN to open My Life With Christ.'}
           </p>
           <p className="measure text-sm leading-relaxed text-ink-soft">
             App Lock protects access through this app on this device. It does not encrypt the
             journal database and does not replace your device&rsquo;s own screen lock.
           </p>
           <p className="measure text-sm leading-relaxed text-ink-soft">
-            Your PIN stays on this device. It is never included in Android&rsquo;s backup, so
-            restoring your journal onto another phone will not bring App Lock with it — you would
-            turn it on again there.
+            Your PIN stays on this device and is never in a backup, so restoring your journal
+            onto another phone will not bring App Lock with it — you would turn it on
+            again there. Forgetting the PIN never erases anything: confirming that the
+            phone is yours lets you set a new one.
           </p>
         </div>
 

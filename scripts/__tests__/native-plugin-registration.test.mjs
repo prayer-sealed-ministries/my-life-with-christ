@@ -122,3 +122,34 @@ describe('native plugins are registered, not merely written', () => {
     expect(shared, 'no plugin is implemented on both platforms').toContain('ScanNotesPlugin');
   });
 });
+
+describe('what crosses the bridge', () => {
+  /**
+   * A Swift optional must never be handed to the bridge.
+   *
+   * This cost a bug that reached a simulator and would have reached every
+   * iPhone: `"deviceOwnerName": value as Any` with a nil value cannot be
+   * serialised, so the whole `getState` call rejected - and the App Lock gate,
+   * which fails closed by design, hid the journal behind "App Lock could not
+   * verify its state" on a phone where App Lock had never been switched on.
+   * `?? NSNull()` is the spelling that crosses as `null`.
+   */
+  it('resolves no Swift optional as Any', () => {
+    const files = readdirSync(IOS_APP).filter((name) => name.endsWith('Plugin.swift'));
+    expect(files.length, 'too few iOS plugins were read for this to have checked anything')
+      .toBeGreaterThanOrEqual(2);
+
+    const offenders = [];
+    for (const name of files) {
+      const source = readFileSync(join(IOS_APP, name), 'utf8');
+      for (const [index, line] of source.split('\n').entries()) {
+        // A dictionary entry, in a payload, whose value is cast to Any.
+        if (/^\s*"[^"]+":\s.*\bas Any\b/.test(line)) {
+          offenders.push(name + ':' + (index + 1) + ': ' + line.trim());
+        }
+      }
+    }
+    expect(offenders, 'these resolve a Swift optional the bridge cannot serialise; use `?? NSNull()`')
+      .toEqual([]);
+  });
+});

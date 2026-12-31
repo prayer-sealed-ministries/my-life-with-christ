@@ -78,6 +78,7 @@ function fakeLock(options: {
     failures,
     lastFailureAt: null,
     recoveryAvailable: true,
+    deviceOwnerName: null,
     now: { elapsedMs, bootId },
   });
 
@@ -94,6 +95,7 @@ function fakeLock(options: {
     disable: async () => {},
     setTimeout: async () => {},
     authenticateDeviceCredential: async () => true,
+    unlockWithDeviceOwner: async () => false,
     setRecentsPrivacy: async () => {},
   };
 
@@ -231,6 +233,7 @@ describe('when App Lock is on', () => {
       failures: 0,
       lastFailureAt: null,
       recoveryAvailable: false,
+    deviceOwnerName: null,
       now: { elapsedMs: 0, bootId: 'b' },
     });
     expect(await screen.findByText('App locked')).toBeInTheDocument();
@@ -454,6 +457,7 @@ describe('when the lifecycle listener cannot be attached', () => {
       failures: 0,
       lastFailureAt: null,
       recoveryAvailable: false,
+    deviceOwnerName: null,
       now: { elapsedMs: 0, bootId: 'b' },
     });
 
@@ -499,6 +503,7 @@ describe('the attempt penalty', () => {
           failures: 5,
           lastFailureAt: { elapsedMs: 0, bootId: 'boot-1' },
           recoveryAvailable: false,
+    deviceOwnerName: null,
           now: { elapsedMs, bootId: 'boot-1' },
         }),
       };

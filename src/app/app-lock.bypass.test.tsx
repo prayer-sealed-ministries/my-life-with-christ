@@ -45,6 +45,7 @@ function lockThatOpensTo(pin: string, enabled: boolean): AppLock {
       failures: 0,
       lastFailureAt: null,
       recoveryAvailable: true,
+    deviceOwnerName: null,
       now: { elapsedMs: 0, bootId: 'b' },
     }),
     now: async () => ({ elapsedMs: 0, bootId: 'b' }),
@@ -58,6 +59,7 @@ function lockThatOpensTo(pin: string, enabled: boolean): AppLock {
     disable: async () => {},
     setTimeout: async () => {},
     authenticateDeviceCredential: async () => true,
+    unlockWithDeviceOwner: async () => false,
     setRecentsPrivacy: async () => {},
   };
 }
