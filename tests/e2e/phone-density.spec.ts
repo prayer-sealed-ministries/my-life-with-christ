@@ -142,3 +142,46 @@ test('the largest text may scroll, and still cuts nothing off', async ({ page })
   await page.getByRole('textbox', { name: 'Prayer', exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('textbox', { name: 'Prayer', exact: true })).toBeInViewport();
 });
+
+/**
+ * The tabs slide, and say so.
+ *
+ * Five tabs do not fit on a phone and the row scrolls sideways rather than
+ * wrapping — which buys back 48px of the screen the list needs. Until now the
+ * only hint was a tab clipped at the screen edge, which reads as a layout
+ * fault rather than an invitation. The fade is painted OVER the row, because
+ * each tab carries its own background and would hide one painted behind.
+ */
+test('a fade shows which way the journal tabs continue', async ({ page }) => {
+  await arrive(page, '#/');
+  await seedEntries(page, SEED_ENTRIES);
+  await arrive(page, '#/timeline');
+  await page.waitForTimeout(400);
+
+  const row = page.locator('main div[role="group"][aria-label="Show"]');
+  await expect(row).toBeVisible();
+
+  const slides = await row.evaluate((node) => node.scrollWidth - node.clientWidth);
+  // A floor: a row that fits needs no cue, and every assertion below would
+  // pass by describing a row nobody can scroll.
+  examinedAtLeast(slides, 20, 'pixels of tab row hidden off the side');
+
+  const fades = page.locator('main div.relative > span[aria-hidden="true"]');
+  const atStart = await fades.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      right: node.getBoundingClientRect().right,
+      painted: getComputedStyle(node).backgroundImage,
+    })),
+  );
+  expect(atStart.length, 'no fade at the right edge of a row that slides').toBe(1);
+  expect(atStart[0].painted).toContain('linear-gradient');
+  expect(atStart[0].right, 'the fade is not at the right edge').toBeGreaterThan(380);
+
+  // Scrolled to the end, the cue must move rather than keep promising tabs
+  // that are no longer that way.
+  await row.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+  await page.waitForTimeout(250);
+  const atEnd = await fades.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
+  expect(atEnd.length, 'no fade at the left edge once the row is scrolled').toBe(1);
+  expect(atEnd[0], 'the fade did not move to the left edge').toBeLessThan(10);
+});

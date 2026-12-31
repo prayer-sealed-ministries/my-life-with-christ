@@ -15,7 +15,7 @@
  * the top of the page for exactly that reason.
  */
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
@@ -337,6 +337,35 @@ export default function TimelineView() {
   const [moreActions, setMoreActions] = useState(false);
 
   /*
+    Which way there are more tabs, for the fade painted over the row below.
+
+    Measured from the element rather than guessed from the count: how many
+    tabs fit depends on the reader's text size, which no breakpoint knows.
+  */
+  const tabRowRef = useRef<HTMLDivElement>(null);
+  const [tabEdges, setTabEdges] = useState({ left: false, right: false });
+  const measureTabEdges = useCallback(() => {
+    const row = tabRowRef.current;
+    if (!row) return;
+    const ahead = row.scrollWidth - row.clientWidth - row.scrollLeft;
+    setTabEdges((current) => {
+      const next = { left: row.scrollLeft > 1, right: ahead > 1 };
+      return current.left === next.left && current.right === next.right ? current : next;
+    });
+  }, []);
+
+  useEffect(() => {
+    measureTabEdges();
+    const row = tabRowRef.current;
+    if (!row || typeof ResizeObserver !== 'function') return;
+    // The row's own size changes with the reader's text size, and its content
+    // changes as kinds are written for the first time.
+    const observer = new ResizeObserver(measureTabEdges);
+    observer.observe(row);
+    return () => observer.disconnect();
+  });
+
+  /*
     Escape closes the small menu and hands the keyboard back to the button.
 
     On the document rather than on the menu: a key listener on a plain
@@ -549,11 +578,14 @@ export default function TimelineView() {
           list needs. `overflow-x-auto` on this row only — the page itself must
           never scroll sideways, which `reflow.spec.ts` holds at 320px.
         */
-        <div
-          className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1"
-          role="group"
-          aria-label="Show"
-        >
+        <div className="relative -mx-5 mt-2">
+          <div
+            ref={tabRowRef}
+            className="flex gap-2 overflow-x-auto px-5 pb-1"
+            role="group"
+            aria-label="Show"
+            onScroll={measureTabEdges}
+          >
           {tabs.map((option) => {
             const selected = option.tab === activeTab;
             const label =
@@ -579,6 +611,35 @@ export default function TimelineView() {
               </Button>
             );
           })}
+          </div>
+          {/*
+            A fade over whichever edge still has tabs behind it.
+
+            The row slides rather than wrapping, and the only thing saying so
+            was a tab clipped at the screen edge — which reads as a layout
+            fault rather than an invitation. Painted over the row rather than
+            behind it, because each tab carries its own background and would
+            hide a background gradient entirely.
+
+            Shown only while there is something that way, so it never promises
+            a tab that is not there. Hidden from assistive technology: the
+            tabs themselves are all in the accessibility tree whatever the
+            scroll position, and a fade is a fact about pixels.
+          */}
+          {tabEdges.left ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-8"
+              style={{ backgroundImage: 'linear-gradient(to right, var(--app), color-mix(in srgb, var(--app), transparent 100%))' }}
+            />
+          ) : null}
+          {tabEdges.right ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8"
+              style={{ backgroundImage: 'linear-gradient(to left, var(--app), color-mix(in srgb, var(--app), transparent 100%))' }}
+            />
+          ) : null}
         </div>
       ) : null}
 

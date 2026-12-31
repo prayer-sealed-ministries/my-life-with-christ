@@ -23,8 +23,8 @@ that date; the status is recorded beside it.
 | Field | Exact value | Checked |
 | --- | --- | --- |
 | **Subtitle** (optional) | `Your walk, remembered.` | 22 of 30 characters; the app's own line, already on the website footer |
-| **Primary Category** | `Lifestyle` | **a judgement call — see the note below** |
-| **Secondary Category** | `Reference` | |
+| **Primary Category** | `Lifestyle` | **the owner's decision, 2026-12-31** |
+| **Secondary Category** | `Reference` | the owner's decision, 2026-12-31 |
 | **Privacy Policy URL** | `https://journal.prayersealed.org/privacy` | **HTTP 200** on 2026-12-31. `…/privacy.html` also answers 200; either works, the short one is the one the app itself links to (`src/lib/privacy-policy.ts`) |
 | **Support URL** | `https://www.prayersealed.org/about.html#contact` | **HTTP 200** on 2026-12-31; the `id="contact"` anchor is present and the page gives `support@prayersealed.org` in plain text |
 | **Marketing URL** (optional) | `https://journal.prayersealed.org/` | HTTP 200 |
@@ -32,22 +32,25 @@ that date; the status is recorded beside it.
 | **Content Rights** | **Yes**, the app contains third-party content | the King James Version text and the Berean Standard Bible section headings, both public domain, both attributed in the app and written into every export (`src/lib/attribution.ts`) |
 | **Price** | `Free` | no in-app purchase of any kind; giving happens on the ministry's own site, in the reader's own browser |
 
-### The category is a decision, not a fact
+### The category, settled
 
-`Lifestyle` is proposed because the product is a personal journal first and the
-Scripture is what it is written against. `Reference` as the primary — with
-`Lifestyle` second — is equally defensible and is where most Bible apps sit; it
-would favour being found by someone searching for a Bible rather than for a
-journal. Apple has no religion category. **Pick one deliberately: the primary
-category drives the charts the app appears in.**
+**Lifestyle primary, Reference second** — decided by the owner on 2026-12-31.
+The product is a personal journal first and the Scripture is what it is
+written against. Reference-primary was the alternative, and was not taken.
+Apple has no religion category.
 
-### Support URL — one thing worth fixing first
+### Support URL — settled, with one thing in flight
 
-`https://www.prayersealed.org/apps.html` would be the more natural support
-page, and today it **does not mention My Life With Christ** — it lists Prayer
-Sealed only. Until it does, `about.html#contact` is the honest choice, because
-a reviewer following the Support URL must find a way to get help with *this*
-app.
+`https://www.prayersealed.org/about.html#contact` is the Support URL, decided
+by the owner on 2026-12-31. It answers 200 and gives `support@prayersealed.org`
+in plain text, so a reviewer following it finds a way to get help.
+
+`apps.html` already carries a My Life With Christ section — an earlier note
+here said it did not, which was wrong: the search that produced that claim was
+case-sensitive and the page spells the name "My Life with Christ". A separate
+draft pull request on the `prayersealed.org` repository corrects the spelling
+and says plainly that the iPhone app is coming soon. Either page would serve
+as the Support URL; the decision above stands until the owner changes it.
 
 ---
 
@@ -111,7 +114,7 @@ number chosen to be safe. The current scheme is 4+ / 9+ / 13+ / 16+ / 18+;
 | Item | State on 2026-12-31 |
 | --- | --- |
 | Export compliance | Questions unanswered, and `ITSAppUsesNonExemptEncryption` is **not** in the `Info.plist`. The facts are gathered in [`EXPORT-COMPLIANCE-FACTS.md`](EXPORT-COMPLIANCE-FACTS.md); the answers are the owner's |
-| App Store availability | Not set. **The United Kingdom is a real decision**, not a formality: the app ships all 31,102 verses of the KJV, which is under perpetual Crown copyright in the UK. See `src/data/kjv/SOURCE.md` |
+| App Store availability | **United States only** — the owner's decision, 2026-12-31. It settles the United Kingdom question the KJV raises (perpetual Crown copyright there; see `src/data/kjv/SOURCE.md`) by not distributing there at all, and it is also the answer Apple's export-compliance questions turn on: distribution outside the U.S. and Canada is what brings U.S. export law in. Set it on the App Store Availability page before the first submission |
 | Screenshots | Not made. 6.9" and 6.5" iPhone sets are required |
 | Description, keywords, promotional text | Not written |
 | App Review contact and notes | Not written. Worth saying plainly that the app works with no network and no account, so a reviewer does not look for a login |
