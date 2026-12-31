@@ -160,14 +160,16 @@ describe('speaker and series belong to a sermon', () => {
     // And once asked for, it describes what it holds — without the date,
     // which is on the sheet above it.
     fireEvent.click(screen.getByRole('button', { name: 'Add more' }));
-    const summary = prayer.container.querySelector('summary')!.textContent ?? '';
-    expect(summary, 'the panel advertises a field it no longer holds').not.toContain('speaker');
-    // Case-insensitively: "Place" leads the list on a prayer, because the
-    // date it used to follow is on the sheet above.
-    expect(summary.toLowerCase()).toContain('place');
-    for (const absent of ['date', 'prayer', 'topics']) {
-      expect(summary.toLowerCase(), `the panel offers ${absent}, which is on the sheet`).not.toContain(absent);
-    }
+    /*
+      There is no panel on a prayer any more, which is the strongest form of
+      "the summary lists what is inside": the owner's rule of 2026-12-31 is
+      that "Add more" reveals the fields on the page, as the companion does,
+      rather than opening a second disclosure inside the first.
+    */
+    expect(prayer.container.querySelector('details'), 'a prayer opens a panel inside Add more')
+      .toBeNull();
+    expect(screen.getByLabelText('Place')).toBeTruthy();
+    expect(screen.getByLabelText('Tags')).toBeTruthy();
   });
 });
 

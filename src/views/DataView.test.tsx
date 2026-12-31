@@ -172,7 +172,7 @@ describe('DataView', () => {
   it('leads with the warning and says plainly that nothing has been exported', async () => {
     renderView();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your journal' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Backup & Export' })).toBeInTheDocument();
     expect(
       screen.getByText(/Warning: the copy on this device is not a backup/i),
     ).toBeInTheDocument();

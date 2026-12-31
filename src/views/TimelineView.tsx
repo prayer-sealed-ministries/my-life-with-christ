@@ -15,7 +15,7 @@
  * the top of the page for exactly that reason.
  */
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Link } from '../app/router';
 import { useStorage, useStorageQuery } from '../app/storage';
@@ -165,25 +165,46 @@ function EntryRow({
         <span className={`block font-medium text-ink ${WRAP}`}>
           {entry.title || 'Untitled entry'}
         </span>
-        <span className={`mt-1 block text-sm text-ink-soft ${WRAP}`}>
-          {meta.join(' · ')}
+        {/*
+          The facts on one line, with the mark beside them.
+
+          Kind, date, speaker and place is easily three lines on a phone, and
+          "For my family" was a fourth — so two cards with everything filled in
+          were taller than the screen the owner asked to see two cards on. The
+          line ends in an ellipsis rather than wrapping; the entry itself is one
+          tap away and carries all of it.
+        */}
+        <span className="mt-1 flex items-start gap-2 text-sm text-ink-soft">
+          <span className={`min-w-0 flex-1 line-clamp-1 ${WRAP}`}>{meta.join(' · ')}</span>
+          {entry.forDescendants ? (
+            /* Text, not a colour swatch: the flag has to survive a greyscale
+               print and a screen reader alike. */
+            <Tag>For my family</Tag>
+          ) : null}
         </span>
         {preview ? (
-          <span className={`mt-2 block text-sm text-ink-muted ${WRAP}`}>
+          /*
+            One line of the entry, not however many it happens to run to.
+
+            A card is a way back into an entry, not a reading of it. The first
+            line of a sermon note can be three lines long on a phone, and two
+            such cards were taller than the screen — so the owner's measure
+            (two entries without scrolling) failed on the entries most worth
+            seeing. `line-clamp` ends it with an ellipsis rather than cutting
+            mid-word, and the whole card still opens the whole entry.
+
+            Measured at 390x844 with the export reminder showing: two cards
+            end at 782px of the 787px the bottom bar leaves.
+          */
+          <span className={`mt-1 line-clamp-1 text-sm text-ink-muted ${WRAP}`}>
             {preview}
           </span>
         ) : null}
-        {entry.forDescendants ? (
-          <span className="mt-2 block">
-            {/* Text, not a colour swatch: the flag has to survive a greyscale
-                print and a screen reader alike. */}
-            <Tag>For my family</Tag>
-          </span>
-        ) : null}
+
     </>
   );
 
-  const card = 'block rounded-card border border-line bg-surface p-4 transition-colors';
+  const card = 'block rounded-card border border-line bg-surface p-3 transition-colors';
 
   /*
     While selecting, the card is a checkbox and not a link.
@@ -226,19 +247,29 @@ function ExportReminderBanner({
   onDismiss: () => void;
 }) {
   return (
-    <div className="mb-6 rounded-card border border-amber-400 bg-amber-50 p-4 dark:border-amber-600/70 dark:bg-amber-950/40">
+    /*
+      Every word of the warning, in less of the screen.
+
+      Not one syllable is cut: this is the sentence the whole export promise
+      rests on. What changed is the room around it — the padding, the gap
+      before the buttons, and the buttons' own width — because on a phone this
+      banner was 390px tall and stood between a reader and their journal.
+    */
+    <div className="mb-4 rounded-card border border-amber-400 bg-amber-50 p-3 dark:border-amber-600/70 dark:bg-amber-950/40">
       <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
         Back up your journal
       </p>
-      <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">{message}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <p className="mt-1 text-xs leading-relaxed text-amber-900 dark:text-amber-100">{message}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
         <Link
           to={{ name: 'data' }}
-          className={`${LINK_BUTTON} bg-amber-900 text-white hover:bg-amber-800 dark:bg-amber-100 dark:text-amber-950 dark:hover:bg-surface`}
+          className={`${LINK_BUTTON} px-3 text-xs bg-amber-900 text-white hover:bg-amber-800 dark:bg-amber-100 dark:text-amber-950 dark:hover:bg-surface`}
         >
           Export my journal
         </Link>
-        <Button onClick={onDismiss}>Dismiss</Button>
+        <Button size="compact" className="px-3 text-xs" onClick={onDismiss}>
+          Dismiss
+        </Button>
       </div>
     </div>
   );
@@ -301,6 +332,27 @@ export default function TimelineView() {
   const [query, setQuery] = useState('');
   const sortId = useId();
   const searchId = useId();
+  const moreActionsId = useId();
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
+  const [moreActions, setMoreActions] = useState(false);
+
+  /*
+    Escape closes the small menu and hands the keyboard back to the button.
+
+    On the document rather than on the menu: a key listener on a plain
+    container promises an interactivity it does not have, and Escape has to
+    work from whichever item inside it has focus.
+  */
+  useEffect(() => {
+    if (!moreActions) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMoreActions(false);
+      moreActionsRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [moreActions]);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [confirming, setConfirming] = useState(false);
@@ -408,17 +460,26 @@ export default function TimelineView() {
 
   return (
     <div>
-      <h1 className="font-serif text-2xl font-semibold sm:text-3xl">My Journal</h1>
-      <p className="measure mt-2 text-ink-soft">
-        Everything you have written, newest first.
-      </p>
+      {/*
+        The heading and the way in share one row, and the subtitle is gone.
 
-      <div className="mt-4">
+        Measured on an iPhone 12 at normal text: the first entry used to start
+        951px down a 844px screen, so a reader arriving at their own journal
+        saw none of it. A title, a sentence under it restating the sort order,
+        a full-width button, two rows of tabs, a Select button, and a labelled
+        Sort and Search stacked one above the other came first. Every one of
+        those is still here; they are arranged to leave room for the thing the
+        page is for.
+      */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-xl font-semibold sm:text-2xl">My Journal</h1>
+        {/* "New entry", everywhere, and it opens the choice rather than a
+            sermon: the owner's rule of 2026-12-31. */}
         <Link
-          to={{ name: 'newEntry' }}
-          className={`${LINK_BUTTON} w-full border border-accent bg-accent text-accent-ink hover:bg-accent-hover sm:w-auto`}
+          to={{ name: 'write' }}
+          className={`${LINK_BUTTON} border border-accent bg-accent text-accent-ink hover:bg-accent-hover`}
         >
-          New sermon note
+          New entry
         </Link>
       </div>
 
@@ -481,7 +542,18 @@ export default function TimelineView() {
       ) : null}
 
       {!loading && entries.length > 0 ? (
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show">
+        /*
+          One line, scrolled sideways rather than wrapped.
+
+          Five tabs wrap to two rows on a phone and cost 48px of the screen the
+          list needs. `overflow-x-auto` on this row only — the page itself must
+          never scroll sideways, which `reflow.spec.ts` holds at 320px.
+        */
+        <div
+          className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1"
+          role="group"
+          aria-label="Show"
+        >
           {tabs.map((option) => {
             const selected = option.tab === activeTab;
             const label =
@@ -497,6 +569,7 @@ export default function TimelineView() {
                 key={option.tab}
                 variant={selected ? 'primary' : 'secondary'}
                 size="compact"
+                className="shrink-0"
                 aria-pressed={selected}
                 onClick={() => setTab(option.tab)}
               >
@@ -515,13 +588,9 @@ export default function TimelineView() {
         Two steps, both on the page, like the editor's own delete.
         `window.confirm` blocks the whole tab and reads badly on a phone.
       */}
-      {!loading && entries.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {!selecting ? (
-            <Button size="compact" onClick={() => setSelecting(true)}>
-              Select entries
-            </Button>
-          ) : confirming ? (
+      {!loading && entries.length > 0 && selecting ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {confirming ? (
             <>
               <p className="text-sm text-ink">
                 Delete {selected.size === 1 ? 'this entry' : `these ${selected.size} entries`}?
@@ -560,49 +629,97 @@ export default function TimelineView() {
         </div>
       ) : null}
 
-      {/* Sort, beside the search box: both narrow or reorder the same list,
-          and a reader looking for one will be looking at the other. */}
+      {/*
+        Search and sort on one row, with everything rarer behind the ⋯.
+
+        They were stacked, each with its label above it and a two-line note
+        under the search box: 150px of chrome between the tabs and the list.
+        Both labels are still real `<label>` elements and still visible —
+        shrunk, not hidden, because a control named only by a placeholder is
+        the thing this repository's a11y pass exists to forbid.
+
+        What the note said has moved to Help, under My Journal: the search
+        covers your own writing and any provided notes, and Scripture and
+        topics are what the Search view is for.
+      */}
       {!loading && entries.length > 0 && tab !== 'drafts' ? (
-        <div className="mt-4">
-          <label htmlFor={sortId} className="text-sm font-medium text-ink-soft">
-            Sort
-          </label>
-          <select
-            id={sortId}
-            value={sort}
-            onChange={(event) => setSort(event.target.value as JournalSort)}
-            className={CONTROL}
-          >
-            {JOURNAL_SORTS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1 basis-40">
+            <label htmlFor={searchId} className="block text-xs font-medium text-ink-soft">
+              Search your journal
+            </label>
+            <input
+              id={searchId}
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="mt-1 block w-full min-w-0 max-w-full min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base text-ink"
+            />
+          </div>
+          <div className="min-w-0 shrink-0">
+            <label htmlFor={sortId} className="block text-xs font-medium text-ink-soft">
+              Sort
+            </label>
+            <select
+              id={sortId}
+              value={sort}
+              onChange={(event) => setSort(event.target.value as JournalSort)}
+              className={`${CONTROL} mt-1 w-auto`}
+            >
+              {JOURNAL_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {/*
+            The rarely-used actions, one tap away rather than on the page.
+
+            A disclosure rather than a menu role: there is no menu keyboard
+            contract to honour here, and claiming one without honouring it is
+            worse for a screen-reader user than not claiming it. `aria-expanded`
+            says what this does, and Escape closes it.
+          */}
+          {!selecting ? (
+            <div className="relative shrink-0 self-end">
+              <Button
+                ref={moreActionsRef}
+                size="compact"
+                aria-expanded={moreActions}
+                aria-controls={moreActionsId}
+                aria-label="More actions"
+                className="min-h-11"
+                onClick={() => setMoreActions((open) => !open)}
+              >
+                <span aria-hidden="true">⋯</span>
+              </Button>
+              {moreActions ? (
+                <div
+                  id={moreActionsId}
+                  role="group"
+                  aria-label="More actions"
+                  className="absolute right-0 z-10 mt-1 w-44 rounded-card border border-line bg-surface p-1 shadow-lg"
+                >
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      setMoreActions(false);
+                      setSelecting(true);
+                    }}
+                  >
+                    Select entries
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      {!loading && entries.length > 0 && tab !== 'drafts' ? (
-        <div className="mt-4">
-          <label htmlFor={searchId} className="text-sm font-medium text-ink-soft">
-            Search your journal
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="mt-1 block w-full min-w-0 max-w-full min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base text-ink"
-          />
-          <p className="mt-1 text-xs text-ink-muted">
-            Your own writing, and any notes your church provided. For Scripture
-            and topics, use Search.
-          </p>
-        </div>
-      ) : null}
-
-      <div className="mt-6">
+      <div className="mt-4">
         {/* Both regions are rendered unconditionally: a live region inserted at
             the same moment its text arrives is not reliably announced. It has to
             be there first, empty, and then change. The reminder gets its own
@@ -645,10 +762,10 @@ export default function TimelineView() {
             <p>
               Your first note can be three words typed during a sermon. Start with{' '}
               <Link
-                to={{ name: 'newEntry' }}
+                to={{ name: 'write' }}
                 className="underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                a new sermon note
+                a new entry
               </Link>
               , or write against a passage from{' '}
               <Link
@@ -714,15 +831,23 @@ export default function TimelineView() {
               )
           : null}
 
+        {/*
+          One heading per month, carrying its year.
+
+          It used to be a year heading with a rule under it and a month
+          heading under that — two lines and 50px of a phone screen to say
+          "December 2026", repeated for every month in the same year. The
+          grouping is unchanged; what a reader sees is the month they are
+          looking at, named in full.
+        */}
         {tab === 'drafts' ? null : years.map((year) => (
-          <section key={year.key} className="mt-8 first:mt-0">
-            <h2 className="border-b border-line pb-1 font-serif text-xl font-semibold">
-              {year.label}
-            </h2>
+          <section key={year.key} className="mt-6 first:mt-0">
+            <h2 className="sr-only">{year.label}</h2>
             {year.months.map((month) => (
-              <section key={month.key} className="mt-5">
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+              <section key={month.key} className="mt-5 first:mt-0">
+                <h3 className="border-b border-line pb-1 font-serif text-base font-semibold">
                   {month.label}
+                  {year.label === 'Undated' ? '' : ` ${year.label}`}
                 </h3>
                 <ul className="mt-2 space-y-3">
                   {month.entries.map((entry) => (

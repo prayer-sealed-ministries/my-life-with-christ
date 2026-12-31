@@ -61,15 +61,21 @@ describe('a prayer is one box and a few facts', () => {
     const { container } = mount('prayer');
     await ready('Prayer');
 
-    for (const label of ['Kind', 'Title', 'Date', 'Add a passage', 'Add a topic']) {
+    for (const label of ['Kind', 'Title', 'Date']) {
       expect(screen.getByLabelText(label), `a prayer lost ${label}`).toBeTruthy();
+    }
+    // The passage and the topic are a button each now, opening a picker when
+    // asked: the owner's rule of 2026-12-31, so that the box a reader came to
+    // type in is on the first screen.
+    for (const name of ['Add passage', 'Add topic']) {
+      expect(screen.getByRole('button', { name }), `a prayer lost ${name}`).toBeTruthy();
     }
     expect(screen.getByLabelText(/Set this entry aside/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 
     // None of it behind a disclosure, and no disclosure to open.
     expect(container.querySelector('details'), 'a prayer opens with a panel').toBeNull();
-    expect(screen.getByLabelText('Add a topic').closest('details')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add topic' }).closest('details')).toBeNull();
   });
 
   it('asks nothing about a sermon', async () => {
@@ -242,18 +248,18 @@ describe('"Add more" reveals each field once', () => {
       mount(kind);
       await ready(kind === 'prayer' ? 'Prayer' : 'Reflection');
 
-      expect(screen.getAllByLabelText('Add a topic')).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: 'Add topic' })).toHaveLength(1);
 
       fireEvent.click(addMore()!);
       await waitFor(() => expect(screen.getByLabelText('Place')).toBeTruthy());
 
       expect(
-        screen.getAllByLabelText('Add a topic'),
-        'Add more rendered the topic section a second time',
+        screen.getAllByRole('button', { name: 'Add topic' }),
+        'Add more rendered the topic control a second time',
       ).toHaveLength(1);
       expect(
-        screen.getAllByRole('heading', { name: 'Topics' }),
-        'Add more rendered a second Topics heading',
+        screen.getAllByRole('heading', { name: 'What this entry is about' }),
+        'Add more rendered a second About section',
       ).toHaveLength(1);
     });
 
@@ -270,18 +276,22 @@ describe('"Add more" reveals each field once', () => {
     });
   }
 
-  it('does not advertise what is already on the sheet', async () => {
+  it('reveals the fields on the page, with no second disclosure', async () => {
     const { container } = mount('prayer');
     await ready('Prayer');
     fireEvent.click(addMore()!);
     await waitFor(() => expect(screen.getByLabelText('Place')).toBeTruthy());
 
-    const summary = container.querySelector('details summary')?.textContent ?? '';
-    // The date, the prayer box and the topics are all on the sheet above it.
-    for (const absent of ['Date', 'prayer', 'topics']) {
-      expect(summary, `the panel still offers ${absent}`).not.toContain(absent);
+    /*
+      The owner's rule of 2026-12-31: "Add more" reveals the extra fields right
+      there on the page, as the companion website does. A `<details>` inside it
+      was a box in a box — and a summary that then had to list what was in the
+      second box, which is where the last round of this went wrong.
+    */
+    expect(container.querySelector('details'), 'Add more opened a panel inside itself').toBeNull();
+    for (const label of ['Place', 'Tags']) {
+      expect(screen.getByLabelText(label), `${label} was not revealed`).toBeTruthy();
     }
-    expect(summary, 'the panel stopped saying what it does hold').toContain('Place');
   });
 });
 

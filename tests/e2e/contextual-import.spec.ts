@@ -49,7 +49,7 @@ test('a sermon keeps the prominent import, with the line that explains it', asyn
   await editor(page, '/entry/new?kind=sermon');
 
   await expect(page.getByRole('button', { name: 'Import notes', exact: true })).toBeVisible();
-  await expect(page.getByText(/A file your church handed out/)).toBeVisible();
+  await expect(page.getByText(/A church handout/)).toBeVisible();
   // The quiet control, which carries the ellipsis. Playwright matches a name
   // by substring, so 'Import notes' alone would catch the loud one too.
   await expect(page.getByRole('button', { name: 'Import notes\u2026', exact: true })).toHaveCount(0);

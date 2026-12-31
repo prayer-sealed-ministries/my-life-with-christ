@@ -221,10 +221,14 @@ export default function HomeView() {
         One button, and the three-way choice behind it.
 
         The owner's decision of 2026-12-30: "Home is for picking up where you
-        left off, plus one Start writing button that opens the same choice. No
-        second set of type buttons." It goes to `#/write`, which is the same
-        destination the bottom bar's Write tab reaches — one door, two ways to
-        it, rather than two doors that have to be kept in step.
+        left off, plus one button that opens the same choice. No second set of
+        type buttons." It goes to `#/write`, which is the same destination the
+        bottom bar's Write tab reaches — one door, two ways to it, rather than
+        two doors that have to be kept in step.
+
+        It says "New entry", because every button that starts one does: the
+        owner's rule of 2026-12-31. The tab that leads to the same place stays
+        "Write", which is a place rather than an act.
 
         `w-full` on a phone and only as wide as its words above that: a primary
         action spanning 768px of a laptop reads as a banner rather than as a
@@ -236,7 +240,7 @@ export default function HomeView() {
           className={`inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control bg-accent px-5 py-3 font-serif text-base font-semibold text-accent-ink hover:brightness-95 active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:w-auto`}
         >
           <PenIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>Start writing</span>
+          <span>New entry</span>
         </Link>
         <p className="measure mt-2 text-sm text-ink-soft">
           Sermon notes, a prayer, or a reflection.

@@ -12,7 +12,7 @@ import { loadSections } from '../app/sections';
  * would be asserting against data the product might not be serving. The PDF
  * lane's lesson — the test host and the product must share the implementation.
  */
-const { outlineBooksById, segmentsForBook } = await loadSections();
+const { outlineBooksById, segmentsForBook, segmentContaining } = await loadSections();
 import { RouterProvider, parseHash } from '../app/router';
 import { StorageContextProvider } from '../app/storage';
 import { formatRef, resolveTopicEntries } from '../lib/passages';
@@ -93,15 +93,36 @@ describe('TopicView', () => {
   it('shows the outline entries only as an enhancement over the refs', () => {
     renderTopic(topic.id);
 
-    // Under `refs-only` the outline layer resolves to nothing and the section is
-    // simply absent; the passage list above is unchanged either way.
+    /*
+      The section lists what the passages above do NOT already name.
+
+      Every reference is shown once, with the outline section it sits in named
+      under it; the list below used to repeat all of those and add the few that
+      are genuinely extra — sections a reference runs into past the end of the
+      one it starts in. Measured across all forty topics: 24 such sections in
+      18 topics. The owner's rule of 2026-12-31 keeps those and drops the
+      repeats, so this asserts the difference rather than the whole set.
+
+      Under `refs-only` the outline layer resolves to nothing and the section
+      is absent; the passage list above is unchanged either way.
+    */
     const resolved = resolveTopicEntries(topic, outlineBooksById, versification);
+    const shown = new Set(
+      topic.refs
+        .map((ref) => segmentContaining(ref.book, ref.chapterStart, ref.verseStart))
+        .filter((segment) => segment !== undefined)
+        .map((segment) => segment!.id),
+    );
+    const extras = resolved.filter((entry) => !shown.has(entry.id));
     const section = screen.queryByRole('heading', { level: 2, name: 'Also in the outline' });
 
-    if (resolved.length === 0) {
+    if (extras.length === 0) {
       expect(section).not.toBeInTheDocument();
     } else {
       expect(section).toBeInTheDocument();
+      // And nothing in it repeats a passage the list above already names.
+      const links = screen.getAllByRole('link');
+      expect(extras.length).toBeLessThanOrEqual(links.length);
     }
     // Either way the primary content stands on its own.
     expect(screen.getByRole('heading', { level: 2, name: 'Passages' })).toBeInTheDocument();

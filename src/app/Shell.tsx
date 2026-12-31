@@ -184,7 +184,7 @@ export function Shell({ children, title }: { children: ReactNode; title: string 
                 <AppMenu isCurrent={(nav) => isCurrent(route, nav)} />
                 {/* Desktop only. Data durability stays one click away on a wide
                     screen, where there is room; on a phone it is in the drawer as
-                    "Data & Backup" rather than spending a second header row. */}
+                    "Backup & Export" rather than spending a second header row. */}
                 <Link
                   to={{ name: 'data' }}
                   aria-current={route.name === 'data' || route.name === 'import' ? 'page' : undefined}

@@ -215,8 +215,16 @@ describe('sort, and the drafts tab', () => {
     mount();
     await ready('ZZ Omega');
 
+    /*
+      The card's first span is its title.
+
+      `span:first-child` matched the meta line's inner span too once the facts
+      and the "For my family" mark were put on one row — so this asks for the
+      title by its own place in the card rather than by a position that two
+      elements now share.
+    */
     const titles = () =>
-      [...document.querySelectorAll('li a span:first-child')].map((n) => n.textContent);
+      [...document.querySelectorAll('li a > span:first-child')].map((n) => n.textContent);
     const before = titles();
     expect(before).toHaveLength(2);
 

@@ -1,0 +1,144 @@
+/**
+ * What fits on an iPhone 12 before anybody scrolls.
+ *
+ * The owner's measure, in their words: at normal text size, at least two
+ * entries must show in My Journal without scrolling, and the box you came to
+ * type in must be on the first screen of a prayer, a reflection and a sermon
+ * note.
+ *
+ * Measured on the rendered page rather than reasoned about, and measured
+ * against the BOTTOM BAR rather than the viewport: a card half behind the tabs
+ * is not one you can read. The numbers this replaced, on the same screen:
+ *
+ *   My Journal   first entry 951px down an 844px screen, none visible
+ *   Prayer       box at 1284px
+ *   Reflection   box at 1383px
+ *   Sermon note  notes at 1379px
+ */
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { examinedAtLeast } from './floor';
+import { dismissWelcome, seedEntries, SEED_ENTRIES } from './seed';
+
+/** An iPhone 12 in CSS pixels, which is the device the owner uses. */
+const PHONE = { width: 390, height: 844 };
+
+/** Where the bottom bar starts, or the foot of the screen if there is none. */
+async function barTop(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const height = window.innerHeight;
+    const bars = [...document.querySelectorAll('nav')]
+      .map((nav) => nav.getBoundingClientRect())
+      .filter((rect) => rect.height > 0 && rect.bottom >= height - 2 && rect.top > height / 2);
+    return bars.length ? Math.min(...bars.map((rect) => rect.top)) : height;
+  });
+}
+
+async function arrive(page: Page, hash: string) {
+  await page.setViewportSize(PHONE);
+  await dismissWelcome(page);
+  await page.addInitScript(() => localStorage.setItem('journey:intro', 'closed'));
+  await page.goto(`/${hash}`);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('main h1').first()).toBeAttached({ timeout: 15_000 });
+}
+
+test('My Journal shows two entries without scrolling', async ({ page }) => {
+  await arrive(page, '#/');
+  await seedEntries(page, SEED_ENTRIES);
+  await arrive(page, '#/timeline');
+  await page.waitForTimeout(400);
+
+  const bar = await barTop(page);
+  const cards = page.locator('main a[href^="#/entry/"]:not([href*="new"])');
+  const total = await cards.count();
+  // A floor: an empty journal has nothing to push down, and would pass.
+  examinedAtLeast(total, 3, 'entries in the seeded journal');
+
+  let whole = 0;
+  for (let index = 0; index < total; index += 1) {
+    const box = await cards.nth(index).boundingBox();
+    if (box && box.y >= 0 && box.y + box.height <= bar + 0.5) whole += 1;
+  }
+
+  const first = await cards.first().boundingBox();
+  expect(
+    whole,
+    `only ${whole} entries are fully above the bar; the first starts at ${Math.round(first?.y ?? -1)}px of ${Math.round(bar)}px`,
+  ).toBeGreaterThanOrEqual(2);
+});
+
+test('the reminder does not take the screen it warns about', async ({ page }) => {
+  // The export reminder appears on a journal that has never been exported,
+  // which is the state every new reader is in — so the two-entry promise has
+  // to hold with the banner on screen, not only without it.
+  await arrive(page, '#/');
+  await seedEntries(page, SEED_ENTRIES);
+  await arrive(page, '#/timeline');
+  await expect(
+    page.getByRole('heading', { name: 'Back up your journal' }).or(
+      page.locator('text=Back up your journal').first(),
+    ),
+  ).toBeVisible();
+
+  const bar = await barTop(page);
+  const second = await page.locator('main a[href^="#/entry/"]:not([href*="new"])').nth(1).boundingBox();
+  expect(second, 'there is no second entry').not.toBeNull();
+  expect(second!.y + second!.height, 'the second entry is behind the bar').toBeLessThanOrEqual(bar + 0.5);
+});
+
+for (const [kind, label] of [
+  ['prayer', 'Prayer'],
+  ['reflection', 'Reflection'],
+  ['sermon', 'Notes'],
+] as const) {
+  test(`a ${kind} opens with its box on the first screen`, async ({ page }) => {
+    await arrive(page, `#/entry/new?kind=${kind}`);
+    const box = page.getByRole('textbox', { name: label, exact: true });
+    await expect(box).toBeVisible();
+
+    const bar = await barTop(page);
+    const rect = await box.boundingBox();
+    expect(rect, `${label} did not render`).not.toBeNull();
+    expect(
+      rect!.y,
+      `the ${label} box starts at ${Math.round(rect!.y)}px, below the bar at ${Math.round(bar)}px`,
+    ).toBeLessThan(bar);
+    // Not merely peeking: enough of it to write in.
+    expect(
+      bar - rect!.y,
+      `only ${Math.round(bar - rect!.y)}px of the ${label} box is on the first screen`,
+    ).toBeGreaterThanOrEqual(100);
+  });
+}
+
+test('the largest text may scroll, and still cuts nothing off', async ({ page }) => {
+  // The owner's other half of the rule. Doubling the text is allowed to push
+  // the box below the fold; what is not allowed is content that cannot be
+  // reached or read at all.
+  await arrive(page, '#/entry/new?kind=prayer');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.waitForTimeout(250);
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, 'the page scrolls sideways at 200% text').toBeLessThanOrEqual(1);
+
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll('main *')].filter((node) => {
+      const style = getComputedStyle(node);
+      // `sr-only` is a 1px box with `overflow: hidden` on purpose, and a
+      // `line-clamp` ends a preview with an ellipsis on purpose. Neither is
+      // content a reader cannot reach: the first is for screen readers, and
+      // the second opens in full when the card is tapped.
+      if (style.clipPath !== 'none' || style.webkitLineClamp !== 'none') return false;
+      return style.overflowY === 'hidden' && node.scrollHeight > node.clientHeight + 2;
+    }).length,
+  );
+  expect(clipped, 'something is cut off at 200% text').toBe(0);
+
+  await page.getByRole('textbox', { name: 'Prayer', exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('textbox', { name: 'Prayer', exact: true })).toBeInViewport();
+});

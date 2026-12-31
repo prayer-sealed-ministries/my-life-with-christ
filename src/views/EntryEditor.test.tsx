@@ -49,6 +49,24 @@ function setup(ui: ReactElement, hash = '#/entry/new') {
 /** Wait for the form itself, not just the shell around it. */
 const notesBox = () => screen.findByLabelText('Notes');
 
+/*
+  Open a picker before using it.
+
+  The passage search, the book browser and the topic list used to be on the
+  sheet at all times; since 2026-12-31 each waits behind its own button, so
+  that what a reader meets first is the box they came to type in. Every test
+  that reaches into one of them opens it first — and opening it is itself
+  asserted, in `EntryEditor.about-row.test.tsx`.
+*/
+const openPassagePicker = () => {
+  const button = screen.queryByRole('button', { name: 'Add passage' });
+  if (button && button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button);
+};
+const openTopicPicker = () => {
+  const button = screen.queryByRole('button', { name: 'Add topic' });
+  if (button && button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button);
+};
+
 const save = () => screen.getByRole('button', { name: 'Save' });
 
 /**
@@ -203,7 +221,9 @@ describe('EntryEditor — anchors', () => {
   it('ignores an anchor this build cannot resolve', async () => {
     setup(<EntryEditor anchorParam="not-a-real-segment-9-9" />);
     await notesBox();
-    expect(screen.getByText('Not attached to anything yet.')).toBeInTheDocument();
+    // Nothing attached says so by having nothing: the row is the two buttons
+    // that add one, and a chip would be the only evidence of an anchor.
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
   });
 
   it('lets an anchor be removed', async () => {
@@ -211,15 +231,16 @@ describe('EntryEditor — anchors', () => {
     await notesBox();
 
     fireEvent.click(removeChip());
-    expect(screen.getByText('Not attached to anything yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
   });
 
   it('adds a topic anchor from the picker', async () => {
     const { storage } = setup(<EntryEditor />);
     await notesBox();
 
+    openTopicPicker();
     fireEvent.change(screen.getByLabelText('Add a topic'), { target: { value: 'marriage' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add topic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add the chosen topic' }));
     expect(screen.getByText('Topic: Marriage')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'On covenant love.' } });
@@ -297,7 +318,9 @@ describe('EntryEditor — anchors', () => {
     // drop a keyboard user back at the top of the document. It lands on the
     // control that directly follows the chip list, not one further down.
     expect(document.body).not.toHaveFocus();
-    expect(screen.getByLabelText('Add a passage')).toHaveFocus();
+    // Focus lands on the button that is certainly still there, rather than on
+    // a search field that may be inside a closed picker.
+    expect(screen.getByRole('button', { name: 'Add passage' })).toHaveFocus();
     expect(await screen.findByText(/removed\.$/)).toHaveAttribute('aria-live', 'polite');
   });
 
@@ -305,8 +328,9 @@ describe('EntryEditor — anchors', () => {
     setup(<EntryEditor />);
     await notesBox();
 
+    openTopicPicker();
     fireEvent.change(screen.getByLabelText('Add a topic'), { target: { value: 'marriage' } });
-    const add = screen.getByRole('button', { name: 'Add topic' });
+    const add = screen.getByRole('button', { name: 'Add the chosen topic' });
     add.focus();
     fireEvent.click(add);
 
@@ -329,7 +353,10 @@ describe('EntryEditor — anchors', () => {
 describe('EntryEditor — the passage picker', () => {
   const johnFour = segmentsForBook('john').find((segment) => segment.chapterStart === 4);
 
-  const search = () => screen.getByLabelText('Add a passage');
+  const search = () => {
+    openPassagePicker();
+    return screen.getByLabelText('Add a passage');
+  };
 
   it('is offered on a blank entry, and says how it can be searched', async () => {
     setup(<EntryEditor />);
@@ -492,6 +519,19 @@ describe('EntryEditor — the passage controls are not hidden', () => {
     // invisible until clicked.
     expect((details as HTMLDetailsElement).open).toBe(false);
 
+    /*
+      The button is on the sheet; the controls it opens are not in the panel.
+
+      Since 2026-12-31 the picker itself waits behind "Add passage" — the sheet
+      used to carry six controls for choosing a passage above the box somebody
+      came to type in. What must never happen is the old failure: the way to
+      file an entry buried inside the collapsed Details panel, where the
+      queries find it and a reader does not.
+    */
+    const opener = screen.getByRole('button', { name: 'Add passage' });
+    expect(details!.contains(opener), 'the way in is inside the panel').toBe(false);
+
+    openPassagePicker();
     for (const label of ['Add a passage', 'Book', 'Passage']) {
       expect(
         details!.contains(screen.getByLabelText(label)),
@@ -529,16 +569,22 @@ describe('EntryEditor — the passage controls are not hidden', () => {
     */
     const sermon = setup(<EntryEditor />);
     await notesBox();
+    const sermonOpener = screen.getByRole('button', { name: 'Add topic' });
+    expect(
+      sermon.container.querySelector('details')!.contains(sermonOpener),
+      'a sermon note still hides the topic inside Details',
+    ).toBe(false);
+    openTopicPicker();
     expect(
       sermon.container.querySelector('details')!.contains(screen.getByLabelText('Add a topic')),
-      'a sermon note still hides the topic inside Details',
+      'the topic list opens inside Details',
     ).toBe(false);
     cleanup();
 
     setup(<EntryEditor kindParam="reflection" />);
     await screen.findByLabelText('Reflection', { exact: true });
     expect(
-      screen.getByLabelText('Add a topic').closest('details'),
+      screen.getByRole('button', { name: 'Add topic' }).closest('details'),
       'a reflection hides the topic inside a disclosure',
     ).toBeNull();
   });
@@ -548,15 +594,21 @@ describe('EntryEditor — the book-first picker', () => {
   const segments = segmentsForBook('john');
   const target = segments.find((segment) => segment.chapterStart === 4)!;
 
-  const bookPicker = () => screen.getByLabelText('Book');
-  const passagePicker = () => screen.getByLabelText('Passage');
+  const bookPicker = () => {
+    openPassagePicker();
+    return screen.getByLabelText('Book');
+  };
+  const passagePicker = () => {
+    openPassagePicker();
+    return screen.getByLabelText('Passage');
+  };
 
   it('will not offer passages until a book is chosen', async () => {
     setup(<EntryEditor />);
     await notesBox();
 
     expect(passagePicker()).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add passage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add the chosen passage' })).toBeDisabled();
     expect(passagePicker()).toHaveTextContent('Choose a book first');
   });
 
@@ -623,7 +675,7 @@ describe('EntryEditor — the book-first picker', () => {
 
     fireEvent.change(bookPicker(), { target: { value: 'john' } });
     fireEvent.change(passagePicker(), { target: { value: target.id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add passage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add the chosen passage' }));
 
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'At the well.' } });
     fireEvent.click(save());
@@ -647,7 +699,7 @@ describe('EntryEditor — the book-first picker', () => {
 
     fireEvent.change(bookPicker(), { target: { value: 'john' } });
     fireEvent.change(passagePicker(), { target: { value: target.id } });
-    const add = screen.getByRole('button', { name: 'Add passage' });
+    const add = screen.getByRole('button', { name: 'Add the chosen passage' });
     add.focus();
     fireEvent.click(add);
 
@@ -665,12 +717,12 @@ describe('EntryEditor — the book-first picker', () => {
 
     fireEvent.change(bookPicker(), { target: { value: 'john' } });
     fireEvent.change(passagePicker(), { target: { value: target.id } });
-    expect(screen.getByRole('button', { name: 'Add passage' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add the chosen passage' })).toBeEnabled();
 
     // A section id from John means nothing in Acts, and must not survive.
     fireEvent.change(bookPicker(), { target: { value: 'acts' } });
     expect(passagePicker()).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Add passage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add the chosen passage' })).toBeDisabled();
   });
 });
 
@@ -1166,12 +1218,18 @@ describe('EntryEditor — choosing a verse', () => {
    * begins at the chosen verse, so a range running backwards is not a state
    * these controls have.
    */
-  const mode = (label: 'A passage' | 'A verse') => screen.getByRole('radio', { name: label });
-  const bookPicker = () => screen.getByLabelText('Book');
+  const mode = (label: 'A passage' | 'A verse') => {
+    openPassagePicker();
+    return screen.getByRole('radio', { name: label });
+  };
+  const bookPicker = () => {
+    openPassagePicker();
+    return screen.getByLabelText('Book');
+  };
   const chapterPicker = () => screen.getByLabelText('Chapter');
   const versePicker = () => screen.getByLabelText('Verse', { exact: true });
   const endPicker = () => screen.getByLabelText('To verse');
-  const addVerse = () => screen.getByRole('button', { name: 'Add verse' });
+  const addVerse = () => screen.getByRole('button', { name: 'Add the chosen verse' });
 
   const optionValues = (select: HTMLElement) =>
     within(select)

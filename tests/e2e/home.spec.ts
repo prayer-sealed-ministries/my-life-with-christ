@@ -20,8 +20,8 @@ import { examinedAtLeast } from './floor';
 import { dismissWelcome, seedEntries, SEED_ENTRIES } from './seed';
 
 /** The one action. Scoped to <main>: the chrome has a Write link of its own. */
-const startWriting = (page: Page) =>
-  page.locator('main').getByRole('link', { name: /Start writing/ });
+const newEntryButton = (page: Page) =>
+  page.locator('main').getByRole('link', { name: /New entry/ });
 
 /**
  * What Home used to offer, kept by name.
@@ -63,7 +63,7 @@ test.describe('the way in', () => {
   test('is one button, and leads to the chooser', async ({ page }) => {
     await arrive(page, 390);
 
-    const start = startWriting(page);
+    const start = newEntryButton(page);
     await expect(start, 'Home has no way to start writing').toBeVisible();
     await expect(start).toHaveAttribute('href', '#/write');
 
@@ -97,7 +97,7 @@ test.describe('the way in', () => {
       ['Reflection', 'reflection', 'Reflection'],
     ] as const) {
       await arrive(page, 390);
-      await startWriting(page).click();
+      await newEntryButton(page).click();
       await expect(page).toHaveURL(/#\/write$/);
 
       await page.locator('main').getByRole('link', { name: new RegExp(`^${card}`) }).click();
@@ -119,12 +119,12 @@ test.describe('the way in', () => {
   test('gives the button a tap target worth aiming at, and shows its focus', async ({ page }) => {
     await arrive(page, 390);
 
-    const box = await startWriting(page).boundingBox();
+    const box = await newEntryButton(page).boundingBox();
     expect(box, 'Start writing did not render').not.toBeNull();
     expect(box!.height, 'Start writing is too short to tap').toBeGreaterThanOrEqual(44);
     expect(box!.width, 'Start writing is too narrow to tap').toBeGreaterThanOrEqual(120);
 
-    await startWriting(page).focus();
+    await newEntryButton(page).focus();
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
       const outline = el ? getComputedStyle(el, ':focus-visible').outlineStyle : 'none';
@@ -167,7 +167,7 @@ test.describe('it holds together when squeezed', () => {
       expect(result.h1InMain).toBe(1);
       expect(result.h1Anywhere, `more than one h1 at ${width}px`).toBe(1);
 
-      await expect(startWriting(page), `Start writing vanished at ${width}px`).toBeVisible();
+      await expect(newEntryButton(page), `New entry vanished at ${width}px`).toBeVisible();
     });
   }
 
@@ -191,7 +191,7 @@ test.describe('it holds together when squeezed', () => {
     // The words themselves, not the box: the button's own padding is most of
     // a line at this text size, and measuring the anchor would report three
     // lines for a label sitting on two.
-    const lines = await startWriting(page).evaluate((el) => {
+    const lines = await newEntryButton(page).evaluate((el) => {
       const label = el.querySelector('span');
       if (!label) return 99;
       const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight) || 1;

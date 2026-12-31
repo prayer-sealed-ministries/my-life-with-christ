@@ -33,7 +33,13 @@ export const PRIMARY: MenuDestination[] = [
 ];
 
 export const SECONDARY: MenuDestination[] = [
-  { route: { name: 'data' }, label: 'Data & Backup' },
+  /*
+     One name for one place, by the owner's rule of 2026-12-31. The menu, the
+     button in Settings and the page's own heading all said something
+     different — "Data & Backup", "Open Data & Backup", "Your journal" — so a
+     reader tapped one name and arrived at another.
+  */
+  { route: { name: 'data' }, label: 'Backup & Export' },
   { route: { name: 'settings' }, label: 'Settings' },
   { route: { name: 'help' }, label: 'Help' },
   { route: { name: 'about' }, label: 'About' },

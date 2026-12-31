@@ -103,6 +103,31 @@ export default function TopicView({ topicId }: { topicId: string }) {
     [topic, sections],
   );
 
+  /*
+    The outline sections that are NOT already one of the passages above.
+
+    "Also in the outline" used to list every section the topic's references
+    touch, and the passage list above already names the section each reference
+    sits in — so most of it was the same list twice. Measured across all forty
+    topics: 24 sections in 18 topics are genuinely extra, and they are extra
+    for one reason — a reference that runs past the end of the section it
+    starts in. Money's refs run into "The Lamp of the Body"; Humility's into
+    "The Mind of Christ" and "Drawing Near to God".
+
+    Those are worth keeping and the duplicates are not, so this is the
+    difference rather than the whole set.
+  */
+  const alsoInOutline = useMemo(() => {
+    if (!topic || !sections) return [];
+    const shown = new Set(
+      topic.refs
+        .map((ref) => sections.segmentContaining(ref.book, ref.chapterStart, ref.verseStart))
+        .filter((segment) => segment !== undefined)
+        .map((segment) => segment.id),
+    );
+    return outlineEntries.filter((entry) => !shown.has(entry.id));
+  }, [topic, sections, outlineEntries]);
+
   const { data: entries, loading } = useStorageQuery<Entry[]>(
     (storage) =>
       topic ? storage.findEntriesForExactAnchor({ kind: 'topic', topicId }) : Promise.resolve([]),
@@ -186,15 +211,15 @@ export default function TopicView({ topicId }: { topicId: string }) {
         })}
       </ul>
 
-      {outlineEntries.length > 0 ? (
+      {alsoInOutline.length > 0 ? (
         <>
           <h2 className="mt-8 font-serif text-xl font-semibold">Also in the outline</h2>
           <p className="mt-1 text-sm text-ink-soft">
-            The outline study sections that overlap the passages above. An extra, not the point —
+            Sections the passages above run into, listed once each. An extra, not the point —
             the passages stand on their own.
           </p>
           <ul className="mt-4 space-y-2">
-            {outlineEntries.map((entry) => {
+            {alsoInOutline.map((entry) => {
               const segment = sections.findSegment(entry.book, entry.id);
               const label = segment ? sections.segmentTitle(segment) : entry.ref;
               return (

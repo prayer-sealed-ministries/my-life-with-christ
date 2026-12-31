@@ -118,7 +118,7 @@ test.describe('below the boundary the hamburger carries everything', () => {
 
       const labels = [
         'Home', 'Write', 'Bible', 'Topics', 'My Journal', 'Search',
-        'Data & Backup', 'Settings', 'Help', 'About', 'Support this ministry',
+        'Backup & Export', 'Settings', 'Help', 'About', 'Support this ministry',
       ];
       for (const label of labels) {
         await expect(

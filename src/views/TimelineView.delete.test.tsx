@@ -55,7 +55,18 @@ const mount = () =>
   );
 
 const row = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
-const startSelecting = () => fireEvent.click(screen.getByRole('button', { name: 'Select entries' }));
+/*
+  Selecting starts behind the small menu now.
+
+  The owner's rule of 2026-12-31 moved it there so that two entries fit on an
+  iPhone 12 without scrolling: the journal's own controls were taking the
+  first screen and a half. The flow after it is unchanged, which is what every
+  test below is about.
+*/
+const startSelecting = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select entries' }));
+};
 const tick = (title: string) => fireEvent.click(within(row(title)).getByRole('checkbox'));
 
 describe('selecting', () => {

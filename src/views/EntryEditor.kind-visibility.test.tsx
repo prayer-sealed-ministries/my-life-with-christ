@@ -127,7 +127,7 @@ describe('a sermon keeps the full church-oriented editor', () => {
 
     expect(prominentImport()).toBeInTheDocument();
     expect(
-      screen.getByText(/A file your church handed out/i),
+      screen.getByText(/A church handout/i),
       'the sermon import keeps the line that says what it takes',
     ).toBeInTheDocument();
     // The quiet variant is the other kinds' affordance, not a second one here.
@@ -154,7 +154,7 @@ describe('the kinds a handout is unusual on', () => {
 
       // The loud control, and its church-specific wording, are gone.
       expect(prominentImport()).toBeNull();
-      expect(screen.queryByText(/A file your church handed out/i)).toBeNull();
+      expect(screen.queryByText(/A church handout/i)).toBeNull();
 
       // But the capability is not: one quiet, neutrally worded line remains —
       // on the pared-back kinds, behind the button that reveals the rest.

@@ -5,7 +5,7 @@
  * hamburger and the whole list lives in the drawer, which is what keeps the
  * chrome down to one row on a screen meant for writing. On a wide screen the
  * primary destinations stay visible in the header and the drawer is where the
- * application pages live — Data & Backup, Settings, Help, About. Same
+ * application pages live — Backup & Export, Settings, Help, About. Same
  * structure, expressed to fit; not three navigation systems.
  *
  * The drawer is a real modal interaction rather than a styled dropdown:
