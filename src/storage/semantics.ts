@@ -25,6 +25,7 @@
 
 import type { Entry, EntryDraft, EntryKind } from '../types';
 import type { AnchorLookup, EntryQuery } from './StorageProvider';
+import { storyLink, withStoryLink } from '../lib/story';
 
 /** Stable id. Uses crypto.randomUUID where available. */
 export function newId(): string {
@@ -289,6 +290,10 @@ export function entryToCreate(input: Partial<Entry>, now = new Date()): Entry {
  * the entry open in two places — deleted in one, saved in the other — and
  * without this the save would report success, put somebody's new words in a
  * bin, and have them swept a month later. A save is a decision to keep.
+ *
+ * And a patch may keep the link to an earlier entry or take it off, never
+ * point it at a different one. That is what makes a loop impossible to write:
+ * see `lib/story.ts`.
  */
 export function applyPatch(existing: Entry, patch: Partial<Entry>, now = new Date()): Entry {
   const { id: _id, createdAt: _createdAt, deletedAt: _deletedAt, ...safe } = patch;
@@ -298,7 +303,10 @@ export function applyPatch(existing: Entry, patch: Partial<Entry>, now = new Dat
   const timestamp = Number.isFinite(previous)
     ? new Date(Math.max(requested, previous + 1)).toISOString()
     : now.toISOString();
-  return { ...withDeletedAt(existing, null), ...safe, updatedAt: timestamp };
+  const next: Entry = { ...withDeletedAt(existing, null), ...safe, updatedAt: timestamp };
+  if (!Object.hasOwn(safe, 'continues')) return next;
+  const earlier = storyLink(existing);
+  return withStoryLink(next, earlier !== undefined && safe.continues === earlier ? earlier : null);
 }
 
 /** Canonical comparison independent of object-key and collection ordering. */

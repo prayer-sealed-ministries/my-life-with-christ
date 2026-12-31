@@ -211,6 +211,11 @@ export default function HelpView() {
           it. Exports leave deleted entries out and say how many, unless you tick{' '}
           <strong>Include recently deleted</strong>.
         </p>
+        <p className="measure text-sm leading-relaxed text-ink-soft">
+          Some things take years to finish. At the foot of a saved entry,{' '}
+          <strong>Continue this story</strong> starts a new entry that links back to it, and the
+          earlier one shows what came after.
+        </p>
       </section>
 
       <section aria-labelledby="searching" className="space-y-2">

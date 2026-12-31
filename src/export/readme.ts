@@ -1015,6 +1015,17 @@ export function renderSchema(): string {
               'presence of this field as the deciding fact, not the list the ' +
               'entry appeared in.',
           },
+          continues: {
+            type: 'string',
+            description:
+              'The id of an earlier entry that this one continues, when the ' +
+              'writer went back to something and wrote what happened next. ' +
+              'Absent on most entries. Several entries may continue the same ' +
+              'one. The earlier entry does not mention it: to find what came ' +
+              'after an entry, look for entries whose continues is its id. The ' +
+              'earlier entry may not be in this file, if it was deleted or ' +
+              'left out of this copy.',
+          },
           // An entry produced by importing one of the writer's own documents
           // records which file it came out of.
           //

@@ -381,6 +381,14 @@ export interface Entry {
    * "Delete forever" asks first.
    */
   deletedAt?: string;
+  /**
+   * The id of the earlier entry this one continues. Absent means none.
+   *
+   * Held here and nowhere on the earlier entry; see `lib/story.ts`. It may
+   * name an entry that is not in the journal, deleted or left out of a partial
+   * copy, and that is kept rather than tidied away.
+   */
+  continues?: string;
   createdAt: string;
   updatedAt: string;
   /**
@@ -446,6 +454,11 @@ export interface DraftForm {
    * handout the reader had imported, with its provenance intact.
    */
   sourceMaterial: SourceMaterial | null;
+  /**
+   * The earlier entry this one continues. Empty when a link was taken off and
+   * that is not saved yet; absent when there is nothing to say about one.
+   */
+  continues?: string;
 }
 
 /**

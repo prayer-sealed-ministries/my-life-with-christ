@@ -66,8 +66,10 @@ export type Route =
    * A query parameter rather than a path segment, for the same reason `anchor`
    * and `q` are: it is optional, it does not name a resource, and `#/entry/new`
    * has to keep meaning exactly what it has always meant.
+   *
+   * `continues` is the id of an earlier entry this one follows on from.
    */
-  | { name: 'newEntry'; anchor?: string; kind?: EntryKind; draft?: string }
+  | { name: 'newEntry'; anchor?: string; kind?: EntryKind; draft?: string; continues?: string }
   /**
    * The chooser: what are you writing?
    *
@@ -157,6 +159,8 @@ export function parseHash(hash: string): Route {
         // would be worse than not offering to resume at all.
         const draft = params.get('draft');
         if (draft) route.draft = draft;
+        const continues = params.get('continues');
+        if (continues) route.continues = continues;
         return route;
       }
       return parts[1] ? { name: 'entry', id: parts[1] } : { name: 'timeline' };
@@ -223,6 +227,7 @@ export function href(route: Route): string {
       if (route.anchor) params.set('anchor', route.anchor);
       if (route.kind) params.set('kind', route.kind);
       if (route.draft) params.set('draft', route.draft);
+      if (route.continues) params.set('continues', route.continues);
       const query = params.toString();
       return query ? `#/entry/new?${query}` : '#/entry/new';
     }

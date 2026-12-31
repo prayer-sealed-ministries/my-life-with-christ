@@ -151,6 +151,7 @@ function CurrentView() {
           draftParam={route.draft}
           anchorParam={route.anchor}
           kindParam={route.kind}
+          continuesParam={route.continues}
         />
       );
     case 'write':

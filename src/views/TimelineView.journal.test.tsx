@@ -254,8 +254,8 @@ describe('sort, and the drafts tab', () => {
     mount();
     await ready('ZZ Saved');
 
-    const drafts = within(filters()).getByRole('button', { name: /^Drafts/ });
-    expect(drafts.textContent?.trim()).toBe('Drafts (1)');
+    // Entries and drafts are read separately, so the count may follow the list.
+    const drafts = await within(filters()).findByRole('button', { name: 'Drafts (1)' });
 
     fireEvent.click(drafts);
     await waitFor(() => expect(screen.getByText('ZZ Half written')).toBeTruthy());

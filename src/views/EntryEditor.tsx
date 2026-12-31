@@ -81,6 +81,8 @@ import { formatDay } from '../lib/dates';
 import { describeProvenance } from '../lib/provided-notes';
 import { SermonNotesImport } from './SermonNotesImport';
 import { ShareEntry } from './ShareEntry';
+import { StoryLinks } from './StoryLinks';
+import { storyLink } from '../lib/story';
 import {
   hasIncomingDocument,
   onIncomingDocument,
@@ -191,6 +193,9 @@ const formFromEntry = (entry: Entry): FormState => ({
   forDescendants: entry.forDescendants,
   scriptureRefs: entry.scriptureRefs,
   sourceMaterial: entry.sourceMaterial ?? null,
+  // Left out rather than set to undefined: a draft written with the key and
+  // one read back from a file without it are the same draft.
+  ...(storyLink(entry) === undefined ? {} : { continues: storyLink(entry) }),
 });
 
 /**
@@ -433,6 +438,7 @@ export default function EntryEditor({
   anchorParam,
   kindParam,
   draftParam,
+  continuesParam,
 }: {
   entryId?: string;
   anchorParam?: string;
@@ -453,6 +459,8 @@ export default function EntryEditor({
    * somehow arrived here it would never be reached.
    */
   kindParam?: EntryKind;
+  /** The earlier entry a new one follows on from. Read once, for a blank page. */
+  continuesParam?: string;
 }) {
   const { storage, ready, touch, error: storageError } = useStorage();
   const unsavedWork = useUnsavedWorkGuard();
@@ -1182,8 +1190,17 @@ export default function EntryEditor({
          * what `fast-capture-startup.test.tsx` holds the loader to prove.
          */
         const anchor = anchorParam ? anchorFromParam(anchorParam, await loadSections()) : null;
+        // Only something that is here to be continued. An address can be typed,
+        // and a page kept from before the entry was deleted can be reopened.
+        const earlier = continuesParam
+          ? await storage.getEntry(continuesParam).catch(() => undefined)
+          : undefined;
         if (cancelled) return;
-        const initial: FormState = { ...blankForm(kindParam), anchors: anchor ? [anchor] : [] };
+        const initial: FormState = {
+          ...blankForm(kindParam),
+          anchors: anchor ? [anchor] : [],
+          ...(earlier && !isDeleted(earlier) ? { continues: earlier.id } : {}),
+        };
         canonicalForm.current = null;
         setForm(initial);
         setDetailsOpen(false);
@@ -1210,18 +1227,22 @@ export default function EntryEditor({
         // What "unchanged" means for the rest of this editor's life.
         canonicalForm.current = saved;
         canonicalEntry.current = entry;
+        // An older version wrote drafts that say nothing about a link, and
+        // saying nothing is not taking it off. Only an empty one is.
+        const draftForm = draft && { ...draft.form, continues: draft.form.continues ?? saved.continues };
+        if (draftForm && draftForm.continues === undefined) delete draftForm.continues;
 
         // Unsaved edits to this entry outrank the saved copy on screen, because
         // they are the newer thing the reader wrote. The saved entry is not
         // touched — it stays exactly as it was until Save says otherwise, so
         // discarding the draft still gets them back to it.
-        if (draft && hasRecoverableDraftChanges(draft.form, saved, draft)) {
+        if (draft && draftForm && hasRecoverableDraftChanges(draftForm, saved, draft)) {
           draftVersion.current = draft;
           draftId.current = draft.id;
           draftCreatedAt.current = draft.createdAt;
           setHasDraft(true);
-          setForm(draft.form);
-          setDetailsOpen(hasDetails(draft.form));
+          setForm(draftForm);
+          setDetailsOpen(hasDetails(draftForm));
           setDraftRestored(true);
           return;
         }
@@ -1253,7 +1274,7 @@ export default function EntryEditor({
     return () => {
       cancelled = true;
     };
-  }, [ready, storage, entryId, anchorParam, kindParam, draftParam]);
+  }, [ready, storage, entryId, anchorParam, kindParam, draftParam, continuesParam]);
 
   /**
    * Read the journal for previously saved details — but only once Details is open.
@@ -1484,6 +1505,18 @@ export default function EntryEditor({
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => (current ? { ...current, [key]: value } : current));
+
+  /** The link just taken off, until a save makes that true or it is kept. */
+  const [unlinked, setUnlinked] = useState<string | undefined>();
+  const toggleStoryLink = () => {
+    if (form?.continues) {
+      setUnlinked(form.continues);
+      update('continues', '');
+    } else if (unlinked) {
+      update('continues', unlinked);
+      setUnlinked(undefined);
+    }
+  };
 
   /**
    * Put a previously saved detail into its field.
@@ -1719,6 +1752,9 @@ export default function EntryEditor({
       // Somebody else's words, written down as somebody else's. `notes` above
       // carries the reader's and is untouched by any of this.
       sourceMaterial: submittedForm.sourceMaterial ?? undefined,
+      // Named on a saved entry even when it is gone, because that is how a
+      // link is taken off. A new entry with none does not mention it.
+      ...(submittedForm.continues || targetId ? { continues: submittedForm.continues || undefined } : {}),
     };
 
     // Set the instant the canonical transaction succeeds. Work after that
@@ -1847,6 +1883,7 @@ export default function EntryEditor({
       // reopening this entry would actually show.
       canonicalForm.current = savedForm;
       canonicalEntry.current = saved;
+      setUnlinked(undefined);
       // Claimed before anything else, so a second submit lands on an update.
       setCreatedId(saved.id);
       touch();
@@ -3093,6 +3130,15 @@ export default function EntryEditor({
         </p>
       ) : null}
 
+      {focused ? null : (
+        <StoryLinks
+          entryId={entryId}
+          link={form.continues || unlinked}
+          removed={!form.continues && unlinked !== undefined}
+          onToggle={toggleStoryLink}
+        />
+      )}
+
       <form
         onSubmit={handleSubmit}
         className={focused ? 'measure mx-auto' : 'mt-6'}
@@ -3650,7 +3696,23 @@ export default function EntryEditor({
 
       {entryId ? (
         <section className="mt-10 border-t border-line pt-6">
-          <h2 className={SECTION_HEADING}>Share</h2>
+          <h2 className={SECTION_HEADING}>What happened next</h2>
+          <p className="measure mt-2 text-sm text-ink-soft">
+            An answered prayer, a change of mind, the same thing years later. Write it as an entry
+            of its own, and each will link to the other.
+          </p>
+          <div className="mt-2">
+            <Link
+              // The same kind, which the sheet can change. Except after a
+              // sermon: only an invitation that says so opens Sermon Notes.
+              to={{ name: 'newEntry', kind: form.kind === 'sermon' ? 'reflection' : form.kind, continues: entryId }}
+              className={`inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-raised ${FOCUS}`}
+            >
+              Continue this story
+            </Link>
+          </div>
+
+          <h2 className={`${SECTION_HEADING} mt-10`}>Share</h2>
           {sharing ? (
             <ShareEntry entry={sharing} onClose={() => setSharing(null)} />
           ) : (

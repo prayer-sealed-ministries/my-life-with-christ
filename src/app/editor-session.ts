@@ -29,7 +29,7 @@ export function editorSessionKey(route: Route): string | null {
     case 'entry':
       return `entry:${route.id}`;
     case 'newEntry':
-      return `new:${route.anchor ?? ''}:${route.kind ?? ''}:${route.draft ?? ''}`;
+      return `new:${route.anchor ?? ''}:${route.kind ?? ''}:${route.draft ?? ''}${route.continues ? `:${route.continues}` : ''}`;
     default:
       return null;
   }
